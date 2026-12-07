@@ -8,19 +8,25 @@
 import SwiftUI
 
 /// App 对外链接常量
-private enum AppLinks {
+enum AppLinks {
     /// App Store 地址
     static let appStore = URL(string: "https://apps.apple.com/app/id6791829175")!
     /// App Store 评分页（直接跳转撰写评价）
     static let appStoreReview = URL(string: "itms-apps://apps.apple.com/app/id6791829175?action=write-review")!
+    /// 隐私协议
+    static let privacy = URL(string: "https://lt2058914895.github.io/moodlog/privacy.html")!
+    /// 服务条款
+    static let terms = URL(string: "https://lt2058914895.github.io/moodlog/terms.html")!
 }
 
 struct ProfileView: View {
     @StateObject private var exportService = DataExportService()
+    @ObservedObject private var proStore = ProEntitlementStore.shared
 
     @Environment(\.openURL) private var openURL
 
     @State private var showShareSheet = false
+    @State private var showPaywall = false
     @State private var showLibrary = false
     @State private var exportFormat: ExportFormat?
     @State private var exportToast: String?
@@ -44,6 +50,7 @@ struct ProfileView: View {
                     #if DEBUG
                     debugLibraryEntry
                     #endif
+                    proSection
                     dataSection
                     supportSection
                     footerView
@@ -58,6 +65,7 @@ struct ProfileView: View {
                 MoodLibraryView()
             }
             .sheet(isPresented: $showShareSheet) { MoodShareSheet() }
+            .sheet(isPresented: $showPaywall) { ProPaywallView() }
             .overlay(alignment: .top) {
                 if let toast = exportToast {
                     Text(toast)
@@ -186,6 +194,89 @@ struct ProfileView: View {
                         .offset(x: 4, y: -4)
                 }
         }
+    }
+
+    // MARK: - Pro
+
+    private var proSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                showPaywall = true
+            } label: {
+                HStack(spacing: 6) {
+                    Text(L.localized("profile.pro_title"))
+                        .font(.subheadline.bold())
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [Color("AccentColor"), Color("InfoColor")],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Image(systemName: proStore.isPro ? "checkmark.seal.fill" : "lock.fill")
+                        Text(proStore.isPro ? L.localized("profile.pro_unlocked") : L.localized("profile.pro_locked"))
+                    }
+                    .font(.caption2.bold())
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        Capsule().fill(
+                            LinearGradient(
+                                colors: [Color("AccentColor"), Color("AccentLightColor")],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                    )
+                    Image(systemName: "chevron.right")
+                        .font(.caption.bold())
+                        .foregroundColor(Color("AccentColor"))
+                }
+                .foregroundColor(.primary)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(L.localized("profile.pro_open_hint"))
+
+            NavigationLink {
+                ConsultationReportView(store: proStore)
+            } label: {
+                settingRow(
+                    icon: "doc.text.magnifyingglass",
+                    iconColor: Color("AccentColor"),
+                    title: L.localized("profile.report"),
+                    subtitle: L.localized("profile.report_subtitle"),
+                    showChevron: true
+                )
+            }
+            .buttonStyle(.plain)
+            .background(
+                TopRoundedRectangle(radius: 14)
+                    .fill(Color(UIColor.secondarySystemGroupedBackground))
+                    .shadow(color: .black.opacity(0.05), radius: 3, x: 0, y: -2)
+            )
+        }
+        .background(
+            LinearGradient(
+                colors: [
+                    Color("AccentColor").opacity(0.16),
+                    Color("AccentLightColor").opacity(0.08)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color("AccentColor").opacity(0.12), lineWidth: 1)
+        )
     }
 
     // MARK: - 情绪图书馆
@@ -512,6 +603,28 @@ struct ProfileView: View {
 
     private func clearLibraryToast() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libraryToast = nil }
+    }
+}
+
+private struct TopRoundedRectangle: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + radius, y: rect.minY),
+            control: CGPoint(x: rect.minX, y: rect.minY)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX - radius, y: rect.minY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.minY + radius),
+            control: CGPoint(x: rect.maxX, y: rect.minY)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 

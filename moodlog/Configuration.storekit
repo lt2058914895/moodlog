@@ -1,0 +1,46 @@
+{
+  "identifier" : "F6D95A9B-61E9-44C1-B88B-2F4EB33C41B2",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "128",
+      "familyShareable" : false,
+      "internalID" : "B89C9EC4-B5F5-431C-A174-C94A74411D13",
+      "localizations" : [
+        {
+          "description" : "永久解锁咨询准备报告、长期规律和情绪档案。",
+          "displayName" : "情绪猫 Pro 永久版",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "Unlock consultation preparation reports, long-term patterns, and your mood archive forever.",
+          "displayName" : "Mood Cat Pro Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "lt.moodlog.pro.lifetime",
+      "referenceName" : "MoodLog Pro Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6791829175",
+    "_developerTeamID" : "CV7ZT772HQ",
+    "_failTransactionsEnabled" : false,
+    "_lastSynchronizedDate" : 0,
+    "_locale" : "zh_CN",
+    "_storefront" : "CHN",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

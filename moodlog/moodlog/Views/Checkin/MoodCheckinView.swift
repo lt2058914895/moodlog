@@ -244,6 +244,7 @@ struct MoodCheckinView: View {
         .disabled(viewModel.hasReachedDailyRecordLimit)
         .opacity(viewModel.hasReachedDailyRecordLimit ? 0.55 : 1)
     }
+
 }
 
 

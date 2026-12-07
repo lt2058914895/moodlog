@@ -44,6 +44,11 @@
 		II0000022FEE1B500001B6443 /* MoodLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = II0000012FEE1B500001B6443 /* MoodLibraryView.swift */; };
 		II0000042FEE1B500001B6443 /* MoodBookDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = II0000032FEE1B500001B6443 /* MoodBookDetailView.swift */; };
 		JJ0000012FEE1B500001B6443 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = JJ0000022FEE1B500001B6443 /* InfoPlist.strings */; };
+		KK0000012FEF000000000001 /* ProEntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0000022FEF000000000002 /* ProEntitlementStore.swift */; };
+		KK0000032FEF000000000003 /* ConsultationReportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0000042FEF000000000004 /* ConsultationReportService.swift */; };
+		KK0000052FEF000000000005 /* ConsultationReportPDFRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0000062FEF000000000006 /* ConsultationReportPDFRenderer.swift */; };
+		LL0000012FEF000000000001 /* ConsultationReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = LL0000022FEF000000000002 /* ConsultationReportView.swift */; };
+		MM0000012FEF000000000001 /* ProPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = MM0000022FEF000000000002 /* ProPaywallView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -86,6 +91,12 @@
 		II0000012FEE1B500001B6443 /* MoodLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodLibraryView.swift; sourceTree = "<group>"; };
 		II0000032FEE1B500001B6443 /* MoodBookDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodBookDetailView.swift; sourceTree = "<group>"; };
 		JJ0000032FEE1B500001B6443 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		KK0000022FEF000000000002 /* ProEntitlementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProEntitlementStore.swift; sourceTree = "<group>"; };
+		KK0000042FEF000000000004 /* ConsultationReportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationReportService.swift; sourceTree = "<group>"; };
+		KK0000062FEF000000000006 /* ConsultationReportPDFRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationReportPDFRenderer.swift; sourceTree = "<group>"; };
+		LL0000022FEF000000000002 /* ConsultationReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationReportView.swift; sourceTree = "<group>"; };
+		MM0000022FEF000000000002 /* ProPaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPaywallView.swift; sourceTree = "<group>"; };
+		NN0000022FEF000000000002 /* Configuration.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Configuration.storekit; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +128,9 @@
 				BB0000052FED4D95001B6443 /* TagRepository.swift */,
 				BB0000072FED4D95001B6443 /* StatisticsService.swift */,
 				GG0000062FED4D95001B6443 /* DataExportService.swift */,
+				KK0000022FEF000000000002 /* ProEntitlementStore.swift */,
+				KK0000042FEF000000000004 /* ConsultationReportService.swift */,
+				KK0000062FEF000000000006 /* ConsultationReportPDFRenderer.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -158,6 +172,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000102FED4D95001B6443 /* MoodInsightView.swift */,
+				LL0000022FEF000000000002 /* ConsultationReportView.swift */,
 			);
 			path = Insight;
 			sourceTree = "<group>";
@@ -189,6 +204,7 @@
 			isa = PBXGroup;
 			children = (
 				C22D1E9B2FED4D95001B6443 /* moodlog */,
+				NN0000022FEF000000000002 /* Configuration.storekit */,
 				C22D1E9A2FED4D95001B6443 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -259,6 +275,7 @@
 				II0000012FEE1B500001B6443 /* MoodLibraryView.swift */,
 				II0000032FEE1B500001B6443 /* MoodBookDetailView.swift */,
 				HH00000B2FED4D95001B6443 /* SupportPageView.swift */,
+				MM0000022FEF000000000002 /* ProPaywallView.swift */,
 			);
 			path = Profile;
 			sourceTree = "<group>";
@@ -369,6 +386,11 @@
 				II0000022FEE1B500001B6443 /* MoodLibraryView.swift in Sources */,
 				II0000042FEE1B500001B6443 /* MoodBookDetailView.swift in Sources */,
 				HH00000A2FED4D95001B6443 /* SupportPageView.swift in Sources */,
+				KK0000012FEF000000000001 /* ProEntitlementStore.swift in Sources */,
+				KK0000032FEF000000000003 /* ConsultationReportService.swift in Sources */,
+				KK0000052FEF000000000005 /* ConsultationReportPDFRenderer.swift in Sources */,
+				LL0000012FEF000000000001 /* ConsultationReportView.swift in Sources */,
+				MM0000012FEF000000000001 /* ProPaywallView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -520,7 +542,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_ASSET_PATHS = "\"moodlog/Preview Content\"";
 				DEVELOPMENT_TEAM = CV7ZT772HQ;
 				ENABLE_PREVIEWS = YES;
@@ -540,7 +562,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = lt.moodlog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -555,7 +577,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_ASSET_PATHS = "\"moodlog/Preview Content\"";
 				DEVELOPMENT_TEAM = CV7ZT772HQ;
 				ENABLE_PREVIEWS = YES;
@@ -575,7 +597,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = lt.moodlog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
