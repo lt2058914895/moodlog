@@ -306,10 +306,10 @@
 "pro.close" = "Close";
 "pro.alert_title" = "Purchase Notice";
 "pro.benefit_report_title" = "Emotion Report";
-"pro.benefit_report_detail" = "Choose any start and end dates to create a PDF report with mood patterns, activity tags, and discussion questions";
+"pro.benefit_report_detail" = "Pro unlocks PDF creation and sharing with mood patterns, activity tags, and discussion questions";
 "pro.future_features_note" = "Future Pro features are included at no extra cost";
 "pro.purchase_button" = "%@";
-"pro.price_fallback" = "¥128";
+"pro.price_fallback" = "View price";
 "pro.one_time_note" = "One-time purchase · Use forever";
 "pro.restore" = "Restore Purchase";
 "pro.restoring" = "Restoring…";
@@ -325,7 +325,7 @@
 "pro.restore_failed" = "Couldn't restore the purchase: %@";
 "pro.transaction_unverified" = "The transaction could not be verified. Reopen the app and try again.";
 "pro.owned_title" = "Mood Cat Pro is unlocked";
-"pro.owned_subtitle" = "You can create consultation preparation reports directly from Insights.";
+"pro.owned_subtitle" = "You can create and share consultation preparation report PDFs from Me.";
 "profile.pro_title" = "Mood Cat Pro";
 "profile.pro_locked" = "Locked";
 "profile.pro_unlocked" = "Unlocked";
@@ -380,6 +380,8 @@
 "report.time_afternoon" = "Afternoon";
 "report.time_evening" = "Evening";
 "report.time_night" = "Late night";
+"report.previous_month" = "Previous month";
+"report.next_month" = "Next month";
 "report.error_empty" = "There are no records available for a report in this period.";
 "report.error_write" = "Couldn't write the PDF: %@";
 "report.pdf_title" = "Consultation Preparation Report";

@@ -306,10 +306,10 @@
 "pro.close" = "关闭";
 "pro.alert_title" = "购买提示";
 "pro.benefit_report_title" = "情绪报告";
-"pro.benefit_report_detail" = "可自由选择开始和结束日期，生成包含情绪规律、活动标签与讨论问题的 PDF 报告";
+"pro.benefit_report_detail" = "Pro 解锁包含情绪规律、活动标签与讨论问题的 PDF 生成与分享";
 "pro.future_features_note" = "后续新增 Pro 功能免费获得";
 "pro.purchase_button" = "%@";
-"pro.price_fallback" = "¥128";
+"pro.price_fallback" = "获取价格";
 "pro.one_time_note" = "一次性购买 · 永久使用";
 "pro.restore" = "恢复购买";
 "pro.restoring" = "恢复中…";
@@ -325,7 +325,7 @@
 "pro.restore_failed" = "恢复购买失败：%@";
 "pro.transaction_unverified" = "交易校验失败，请重新打开 App 后再试。";
 "pro.owned_title" = "情绪猫 Pro 已解锁";
-"pro.owned_subtitle" = "你可以在「回顾」中直接生成咨询准备报告。";
+"pro.owned_subtitle" = "你可以在「我的」中生成并分享咨询准备报告 PDF。";
 "profile.pro_title" = "情绪猫 Pro";
 "profile.pro_locked" = "未解锁";
 "profile.pro_unlocked" = "已解锁";
@@ -380,6 +380,8 @@
 "report.time_afternoon" = "下午";
 "report.time_evening" = "晚上";
 "report.time_night" = "深夜";
+"report.previous_month" = "上个月";
+"report.next_month" = "下个月";
 "report.error_empty" = "当前时间段没有可生成报告的记录。";
 "report.error_write" = "PDF 写入失败：%@";
 "report.pdf_title" = "咨询准备报告";

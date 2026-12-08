@@ -8,14 +8,35 @@
 import SwiftUI
 
 struct ConsultationReportView: View {
+    private enum CustomRangeField: String, Identifiable {
+        case start
+        case end
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .start: return L.localized("report.custom_start")
+            case .end: return L.localized("report.custom_end")
+            }
+        }
+    }
+
+    private static let reportDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter
+    }()
+
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store: ProEntitlementStore
 
     @State private var selectedRange: ConsultationReportRange = .fourWeeks
     @State private var customStart = Calendar.current.date(byAdding: .day, value: -27, to: Date()) ?? Date()
     @State private var customEnd = Date()
-    @State private var startPickerIdentity = UUID()
-    @State private var endPickerIdentity = UUID()
+    @State private var editingCustomRangeField: CustomRangeField?
+    @State private var draftCustomDate = Date()
     @State private var report: ConsultationReportSnapshot?
     @State private var selectedNoteIDs: Set<UUID> = []
     @State private var generatedPDF: URL?
@@ -132,69 +153,94 @@ struct ConsultationReportView: View {
 
     private var customRangeCard: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Text(L.localized("report.custom_start"))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .frame(width: 44, alignment: .leading)
-
-                DatePicker(
-                    L.localized("report.custom_start"),
-                    selection: customStartBinding,
-                    in: ...customEnd,
-                    displayedComponents: .date
-                )
-                .datePickerStyle(.compact)
-                .id(startPickerIdentity)
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
+            customRangeRow(field: .start, date: customStart)
 
             Divider()
 
-            HStack(spacing: 12) {
-                Text(L.localized("report.custom_end"))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .frame(width: 44, alignment: .leading)
-
-                DatePicker(
-                    L.localized("report.custom_end"),
-                    selection: customEndBinding,
-                    in: customStart...Date(),
-                    displayedComponents: .date
-                )
-                .datePickerStyle(.compact)
-                .id(endPickerIdentity)
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
+            customRangeRow(field: .end, date: customEnd)
         }
         .padding(14)
         .background(Color(UIColor.secondarySystemGroupedBackground))
         .cornerRadius(14)
+        .sheet(item: $editingCustomRangeField) { field in
+            customRangeEditor(for: field)
+        }
     }
 
-    private var customStartBinding: Binding<Date> {
-        Binding(
-            get: { customStart },
-            set: { newValue in
-                customStart = newValue
-                startPickerIdentity = UUID()
+    private func customRangeRow(field: CustomRangeField, date: Date) -> some View {
+        Button {
+            draftCustomDate = date
+            editingCustomRangeField = field
+        } label: {
+            HStack(spacing: 12) {
+                Text(field.title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .frame(width: 44, alignment: .leading)
+
+                Spacer(minLength: 12)
+
+                Text(Self.reportDateFormatter.string(from: date))
+                    .font(.subheadline.weight(.medium))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+
+                Image(systemName: "calendar")
+                    .font(.caption)
+                    .foregroundColor(Color("AccentColor"))
             }
-        )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
-    private var customEndBinding: Binding<Date> {
-        Binding(
-            get: { customEnd },
-            set: { newValue in
-                customEnd = newValue
-                endPickerIdentity = UUID()
+    private func customRangeEditor(for field: CustomRangeField) -> some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                if field == .start {
+                    ReportMonthCalendar(
+                        selection: $draftCustomDate,
+                        maximumDate: customEnd
+                    )
+                } else {
+                    ReportMonthCalendar(
+                        selection: $draftCustomDate,
+                        minimumDate: customStart,
+                        maximumDate: Date()
+                    )
+                }
+                Spacer(minLength: 0)
             }
-        )
+            .padding(16)
+            .navigationTitle(field.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.localized("checkin.cancel")) {
+                        editingCustomRangeField = nil
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.localized("checkin.alert_ok")) {
+                        applyCustomRangeDate(for: field)
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func applyCustomRangeDate(for field: CustomRangeField) {
+        let selectedDate = Calendar.current.startOfDay(for: draftCustomDate)
+        switch field {
+        case .start:
+            customStart = min(selectedDate, customEnd)
+        case .end:
+            customEnd = max(selectedDate, customStart)
+        }
+        editingCustomRangeField = nil
     }
 
     private func summaryCard(_ report: ConsultationReportSnapshot) -> some View {
@@ -553,10 +599,214 @@ struct ConsultationReportView: View {
     }
 
     private func dateRangeText(_ report: ConsultationReportSnapshot) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
         let endInclusive = Calendar.current.date(byAdding: .day, value: -1, to: report.endDate) ?? report.endDate
-        return "\(formatter.string(from: report.startDate)) – \(formatter.string(from: endInclusive))"
+        return "\(Self.reportDateFormatter.string(from: report.startDate)) – \(Self.reportDateFormatter.string(from: endInclusive))"
+    }
+}
+
+private struct ReportMonthCalendar: View {
+    @Binding var selection: Date
+
+    let minimumDate: Date?
+    let maximumDate: Date?
+
+    @Environment(\.calendar) private var calendar
+    @Environment(\.locale) private var locale
+    @State private var displayedMonth: Date
+
+    init(
+        selection: Binding<Date>,
+        minimumDate: Date? = nil,
+        maximumDate: Date? = nil
+    ) {
+        _selection = selection
+        self.minimumDate = minimumDate
+        self.maximumDate = maximumDate
+
+        let calendar = Calendar.autoupdatingCurrent
+        let monthStart = calendar.dateInterval(of: .month, for: selection.wrappedValue)?.start
+        _displayedMonth = State(initialValue: monthStart ?? selection.wrappedValue)
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            monthHeader
+            weekdayHeader
+            monthGrid
+        }
+    }
+
+    private var monthHeader: some View {
+        HStack(spacing: 12) {
+            Button {
+                moveMonth(by: -1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundColor(canMove(by: -1) ? Color("AccentColor") : .secondary.opacity(0.35))
+            .disabled(!canMove(by: -1))
+            .accessibilityLabel(L.localized("report.previous_month"))
+
+            Spacer(minLength: 0)
+
+            Text(monthTitle)
+                .font(.headline)
+                .monospacedDigit()
+
+            Spacer(minLength: 0)
+
+            Button {
+                moveMonth(by: 1)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundColor(canMove(by: 1) ? Color("AccentColor") : .secondary.opacity(0.35))
+            .disabled(!canMove(by: 1))
+            .accessibilityLabel(L.localized("report.next_month"))
+        }
+    }
+
+    private var weekdayHeader: some View {
+        LazyVGrid(columns: gridColumns, spacing: 6) {
+            ForEach(Array(orderedWeekdaySymbols.enumerated()), id: \.offset) { _, symbol in
+                Text(symbol)
+                    .font(.caption2.weight(.medium))
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var monthGrid: some View {
+        LazyVGrid(columns: gridColumns, spacing: 6) {
+            ForEach(Array(monthDays.enumerated()), id: \.offset) { _, date in
+                if let date {
+                    dayButton(for: date)
+                } else {
+                    Color.clear
+                        .frame(height: 36)
+                }
+            }
+        }
+    }
+
+    private var gridColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+    }
+
+    private var orderedWeekdaySymbols: [String] {
+        let symbols = calendar.veryShortWeekdaySymbols
+        let offset = max(calendar.firstWeekday - 1, 0)
+        guard offset < symbols.count else { return symbols }
+        return Array(symbols[offset...]) + Array(symbols[..<offset])
+    }
+
+    private var monthTitle: String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.setLocalizedDateFormatFromTemplate("yMMMM")
+        return formatter.string(from: displayedMonth)
+    }
+
+    private var monthDays: [Date?] {
+        guard let interval = calendar.dateInterval(of: .month, for: displayedMonth),
+              let dayCount = calendar.range(of: .day, in: .month, for: interval.start)?.count else {
+            return []
+        }
+
+        let firstWeekday = calendar.component(.weekday, from: interval.start)
+        let leadingBlankCount = (firstWeekday - calendar.firstWeekday + 7) % 7
+        var days = Array<Date?>(repeating: nil, count: leadingBlankCount)
+
+        for offset in 0..<dayCount {
+            days.append(calendar.date(byAdding: .day, value: offset, to: interval.start))
+        }
+        return days
+    }
+
+    private func dayButton(for date: Date) -> some View {
+        let isSelected = calendar.isDate(date, inSameDayAs: selection)
+        let isEnabled = isSelectable(date)
+
+        return Button {
+            selection = calendar.startOfDay(for: date)
+        } label: {
+            ZStack {
+                if isSelected {
+                    Circle()
+                        .fill(Color("AccentColor"))
+                }
+
+                Text("\(calendar.component(.day, from: date))")
+                    .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundColor(
+                        isSelected
+                            ? .white
+                            : (isEnabled ? .primary : .secondary.opacity(0.35))
+                    )
+            }
+            .frame(height: 36)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .accessibilityLabel(date.formatted(date: .long, time: .omitted))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func moveMonth(by offset: Int) {
+        guard canMove(by: offset),
+              let target = calendar.date(byAdding: .month, value: offset, to: displayedMonth) else {
+            return
+        }
+
+        withAnimation(.easeInOut(duration: 0.2)) {
+            displayedMonth = target
+        }
+    }
+
+    private func canMove(by offset: Int) -> Bool {
+        guard let target = calendar.date(byAdding: .month, value: offset, to: displayedMonth),
+              let interval = calendar.dateInterval(of: .month, for: target) else {
+            return false
+        }
+
+        let firstDay = calendar.startOfDay(for: interval.start)
+        let lastDay = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
+
+        if let minimumDate,
+           lastDay < calendar.startOfDay(for: minimumDate) {
+            return false
+        }
+        if let maximumDate,
+           firstDay > calendar.startOfDay(for: maximumDate) {
+            return false
+        }
+        return true
+    }
+
+    private func isSelectable(_ date: Date) -> Bool {
+        let day = calendar.startOfDay(for: date)
+        if let minimumDate,
+           day < calendar.startOfDay(for: minimumDate) {
+            return false
+        }
+        if let maximumDate,
+           day > calendar.startOfDay(for: maximumDate) {
+            return false
+        }
+        return true
     }
 }
 
