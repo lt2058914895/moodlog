@@ -46,7 +46,48 @@ private enum ReportExportError: LocalizedError {
     }
 }
 
+@MainActor
+private final class ReportDocumentPickerDelegate: NSObject, UIDocumentPickerDelegate {
+    private let fileURL: URL
+    private let onFinish: () -> Void
+    private var didFinish = false
+
+    init(fileURL: URL, onFinish: @escaping () -> Void) {
+        self.fileURL = fileURL
+        self.onFinish = onFinish
+    }
+
+    func documentPicker(
+        _ controller: UIDocumentPickerViewController,
+        didPickDocumentsAt urls: [URL]
+    ) {
+        finish()
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        finish()
+    }
+
+    private func finish() {
+        guard !didFinish else { return }
+        didFinish = true
+        onFinish()
+
+        let fileURL = fileURL
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+    }
+}
+
 struct ConsultationReportView: View {
+    private struct ReportLoadKey: Equatable {
+        let range: ConsultationReportRange
+        let startDate: Date
+        let endDate: Date
+        let retryID: Int
+    }
+
     private enum CustomRangeField: String, Identifiable {
         case start
         case end
@@ -84,12 +125,16 @@ struct ConsultationReportView: View {
     @State private var draftCustomDate = Date()
     @State private var report: ConsultationReportSnapshot?
     @State private var sampleStatus: ConsultationReportSample?
+    @State private var loadFailed = false
+    @State private var loadRetryID = 0
     @State private var selectedNoteIDs: Set<UUID> = []
     @State private var showExportOptions = false
     @State private var showPaywall = false
     @State private var pendingExportAction: ReportExportAction?
     @State private var isExporting = false
+    @State private var errorTitle = L.localized("report.export_error_title")
     @State private var errorMessage: String?
+    @State private var documentPickerDelegate: ReportDocumentPickerDelegate?
 
     private let service = ConsultationReportService()
     private let renderer = ConsultationReportPDFRenderer()
@@ -112,15 +157,17 @@ struct ConsultationReportView: View {
                     trendSection(report)
                     moodSection(report)
                     tagSection(report)
+                    patternSection(report)
                     domainSection(report)
                     timeSection(report)
-                    patternSection(report)
                     dateHighlightSection(report)
                     questionSection(report)
                     noteSelection(report)
                     disclaimerSection
                 } else if let sampleStatus {
                     insufficientSampleCard(sampleStatus)
+                } else if loadFailed {
+                    loadFailureCard
                 } else {
                     loadingCard
                 }
@@ -155,17 +202,8 @@ struct ConsultationReportView: View {
                 }
             }
         }
-        .task {
-            loadReport()
-        }
-        .onChange(of: selectedRange) { _ in
-            loadReport()
-        }
-        .onChange(of: customStart) { _ in
-            if selectedRange == .custom { loadReport() }
-        }
-        .onChange(of: customEnd) { _ in
-            if selectedRange == .custom { loadReport() }
+        .task(id: reportLoadKey) {
+            await loadReport()
         }
         .confirmationDialog(
             L.localized("report.export_title"),
@@ -904,6 +942,46 @@ struct ConsultationReportView: View {
         .padding(.vertical, 40)
     }
 
+    private var loadFailureCard: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.title2)
+                .foregroundColor(Color("WarningColor"))
+            Text(L.localized("report.load_error_title"))
+                .font(.headline)
+            Text(L.localized("report.load_error_message"))
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                loadRetryID += 1
+            } label: {
+                Text(L.localized("report.retry"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 9)
+                    .background(Color("AccentColor"))
+                    .cornerRadius(10)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(18)
+    }
+
+    private var reportLoadKey: ReportLoadKey {
+        let range = selectedRange.dateRange(customStart: customStart, customEnd: customEnd)
+        return ReportLoadKey(
+            range: selectedRange,
+            startDate: range.start,
+            endDate: range.end,
+            retryID: loadRetryID
+        )
+    }
+
     private func noteBinding(_ id: UUID) -> Binding<Bool> {
         Binding(
             get: { selectedNoteIDs.contains(id) },
@@ -917,17 +995,29 @@ struct ConsultationReportView: View {
         )
     }
 
-    private func loadReport() {
+    @MainActor
+    private func loadReport() async {
         pendingExportAction = nil
         selectedNoteIDs = []
         report = nil
         sampleStatus = nil
+        loadFailed = false
         let range = selectedRange.dateRange(customStart: customStart, customEnd: customEnd)
-        switch service.makeReport(startDate: range.start, endDate: range.end) {
-        case .ready(let snapshot):
-            report = snapshot
-        case .insufficient(let sample):
-            sampleStatus = sample
+
+        do {
+            let result = try await service.makeReport(startDate: range.start, endDate: range.end)
+            try Task.checkCancellation()
+            switch result {
+            case .ready(let snapshot):
+                report = snapshot
+            case .insufficient(let sample):
+                sampleStatus = sample
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            loadFailed = true
         }
     }
 
@@ -973,25 +1063,43 @@ struct ConsultationReportView: View {
         isExporting = true
         defer { isExporting = false }
 
+        var generatedURL: URL?
         do {
-            try await Task.sleep(nanoseconds: 250_000_000)
-            let url = try renderer.render(
-                report: report,
-                selectedNoteIDs: selectedNoteIDs
-            )
-            try await Task.sleep(nanoseconds: 150_000_000)
+            let noteIDs = selectedNoteIDs
+            let renderer = self.renderer
+            let url = try await Task.detached(priority: .userInitiated) {
+                try Task.checkCancellation()
+                return try renderer.render(
+                    report: report,
+                    selectedNoteIDs: noteIDs
+                )
+            }.value
+            generatedURL = url
+            try Task.checkCancellation()
 
             switch action {
             case .save:
                 try presentDocumentPicker(for: url)
             case .share:
-                presentShareSheet(items: [url])
+                let didPresent = presentShareSheet(items: [url]) {
+                    Self.removeTemporaryFile(at: url)
+                }
+                guard didPresent else {
+                    throw ReportExportError.presentationUnavailable
+                }
             case .print:
                 try presentPrintController(for: url)
             }
         } catch is CancellationError {
+            if let generatedURL {
+                Self.removeTemporaryFile(at: generatedURL)
+            }
             return
         } catch {
+            if let generatedURL {
+                Self.removeTemporaryFile(at: generatedURL)
+            }
+            errorTitle = L.localized("report.export_error_title")
             errorMessage = error.localizedDescription
         }
     }
@@ -1005,6 +1113,11 @@ struct ConsultationReportView: View {
             forExporting: [url],
             asCopy: true
         )
+        let coordinator = ReportDocumentPickerDelegate(fileURL: url) { [self] in
+            documentPickerDelegate = nil
+        }
+        documentPickerDelegate = coordinator
+        picker.delegate = coordinator
         picker.shouldShowFileExtensions = true
         presenter.present(picker, animated: true)
     }
@@ -1018,6 +1131,13 @@ struct ConsultationReportView: View {
 
         let controller = UIPrintInteractionController.shared
         controller.printingItem = url
+        let completionHandler: (UIPrintInteractionController, Bool, Error?) -> Void = {
+            [weak controller] _, _, _ in
+            DispatchQueue.main.async {
+                controller?.printingItem = nil
+                Self.removeTemporaryFile(at: url)
+            }
+        }
 
         let didPresent: Bool
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -1030,15 +1150,22 @@ struct ConsultationReportView: View {
                 ),
                 in: presenter.view,
                 animated: true,
-                completionHandler: nil
+                completionHandler: completionHandler
             )
         } else {
-            didPresent = controller.present(animated: true, completionHandler: nil)
+            didPresent = controller.present(
+                animated: true,
+                completionHandler: completionHandler
+            )
         }
 
         if !didPresent {
             throw ReportExportError.presentationUnavailable
         }
+    }
+
+    private static func removeTemporaryFile(at url: URL) {
+        try? FileManager.default.removeItem(at: url)
     }
 
     @MainActor

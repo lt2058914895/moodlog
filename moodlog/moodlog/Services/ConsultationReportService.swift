@@ -5,10 +5,9 @@
 //  Builds a privacy-preserving emotion report on device.
 //
 
-import CoreData
 import Foundation
 
-enum ConsultationReportRange: String, CaseIterable, Identifiable {
+enum ConsultationReportRange: String, CaseIterable, Identifiable, Sendable {
     case fourWeeks
     case twelveWeeks
     case twentySixWeeks
@@ -58,7 +57,7 @@ enum ConsultationReportRange: String, CaseIterable, Identifiable {
     }
 }
 
-struct ConsultationReportSnapshot {
+struct ConsultationReportSnapshot: Sendable {
     let startDate: Date
     let endDate: Date
     let totalRecords: Int
@@ -110,7 +109,7 @@ struct ConsultationReportSnapshot {
     }
 }
 
-struct ConsultationReportSample {
+struct ConsultationReportSample: Sendable {
     static let minimumRecords = 12
     static let minimumActiveDays = 5
 
@@ -122,12 +121,12 @@ struct ConsultationReportSample {
     }
 }
 
-enum ConsultationReportResult {
+enum ConsultationReportResult: Sendable {
     case ready(ConsultationReportSnapshot)
     case insufficient(ConsultationReportSample)
 }
 
-struct ConsultationReportTagStat: Identifiable {
+struct ConsultationReportTagStat: Identifiable, Sendable {
     let name: String
     let count: Int
     let averageIntensity: Double
@@ -137,7 +136,7 @@ struct ConsultationReportTagStat: Identifiable {
     var displayName: String { MoodDataManager.displayName(forTagName: name) }
 }
 
-struct ConsultationReportTrendSegment {
+struct ConsultationReportTrendSegment: Sendable {
     let startDate: Date
     let endDate: Date
     let recordCount: Int
@@ -151,7 +150,7 @@ struct ConsultationReportTrendSegment {
     }
 }
 
-struct ConsultationReportTrend {
+struct ConsultationReportTrend: Sendable {
     static let minimumSegmentRecords = 6
     static let minimumSegmentActiveDays = 3
 
@@ -163,7 +162,7 @@ struct ConsultationReportTrend {
     }
 }
 
-struct ConsultationReportDomainStat: Identifiable {
+struct ConsultationReportDomainStat: Identifiable, Sendable {
     let category: TagCategory
     let count: Int
     let averageIntensity: Double
@@ -173,7 +172,7 @@ struct ConsultationReportDomainStat: Identifiable {
     var displayName: String { category.displayName }
 }
 
-enum ConsultationReportDateHighlightReason {
+enum ConsultationReportDateHighlightReason: Sendable {
     case mostRecords
     case highestIntensity
     case mostRecent
@@ -193,7 +192,7 @@ enum ConsultationReportDateHighlightReason {
     }
 }
 
-struct ConsultationReportDateHighlight: Identifiable {
+struct ConsultationReportDateHighlight: Identifiable, Sendable {
     let date: Date
     let recordCount: Int
     let averageIntensity: Double
@@ -205,7 +204,7 @@ struct ConsultationReportDateHighlight: Identifiable {
     var id: Date { date }
 }
 
-struct ConsultationReportPeriodStat: Identifiable {
+struct ConsultationReportPeriodStat: Identifiable, Sendable {
     let name: String
     let count: Int
     let averageIntensity: Double
@@ -213,7 +212,7 @@ struct ConsultationReportPeriodStat: Identifiable {
     var id: String { name }
 }
 
-struct ConsultationReportRecord: Identifiable {
+struct ConsultationReportRecord: Identifiable, Sendable {
     let id: UUID
     let date: Date
     let mood: MoodType
@@ -242,10 +241,27 @@ final class ConsultationReportService {
         self.dataManager = dataManager
     }
 
-    func makeReport(startDate: Date, endDate: Date) -> ConsultationReportResult {
-        let records = dataManager.fetchRecords(from: startDate, to: endDate)
+    func makeReport(startDate: Date, endDate: Date) async throws -> ConsultationReportResult {
+        let records = try await dataManager.fetchReportSnapshots(from: startDate, to: endDate)
+        try Task.checkCancellation()
+
+        return try await Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            return Self.buildReport(
+                records: records,
+                startDate: startDate,
+                endDate: endDate
+            )
+        }.value
+    }
+
+    private static func buildReport(
+        records: [MoodRecordSnapshot],
+        startDate: Date,
+        endDate: Date
+    ) -> ConsultationReportResult {
         let calendar = Calendar.current
-        let uniqueDays = Set(records.compactMap { $0.createdAt?.startOfDay })
+        let uniqueDays = Set(records.map { $0.date.startOfDay })
         let sample = ConsultationReportSample(
             totalRecords: records.count,
             activeDays: uniqueDays.count
@@ -254,35 +270,35 @@ final class ConsultationReportService {
             return .insufficient(sample)
         }
 
-        let distribution = dataManager.fetchMoodDistributionDetails(from: startDate, to: endDate)
-        let rankedMoods = MoodDistributionRanker.rank(distribution)
-        let totalRecords = sample.totalRecords
-        let totalIntensity = records.reduce(0) { $0 + Double($1.intensity) }
-        let averageIntensity = totalRecords > 0 ? totalIntensity / Double(totalRecords) : 0
-
+        var moodAggregates: [MoodType: (count: Int, intensity: Int, latestDate: Date)] = [:]
         var mutableTagStats: [String: (count: Int, intensity: Int, moods: [MoodType: Int])] = [:]
         var domainAggregates: [TagCategory: (count: Int, intensity: Int, moods: [MoodType: Int])] = [:]
         var weekdayAggregates: [Int: (count: Int, intensity: Int)] = [:]
         var timeAggregates: [Int: (count: Int, intensity: Int)] = [:]
 
         for record in records {
-            guard let createdAt = record.createdAt else { continue }
-            let mood = MoodType.from(rawValue: record.moodType)
-            let intensity = Int(record.intensity)
+            let mood = record.mood
+            let intensity = record.intensity
 
-            let weekday = calendar.component(.weekday, from: createdAt)
+            var moodAggregate = moodAggregates[mood] ?? (0, 0, .distantPast)
+            moodAggregate.count += 1
+            moodAggregate.intensity += intensity
+            moodAggregate.latestDate = max(moodAggregate.latestDate, record.date)
+            moodAggregates[mood] = moodAggregate
+
+            let weekday = calendar.component(.weekday, from: record.date)
             var weekdayAggregate = weekdayAggregates[weekday] ?? (0, 0)
             weekdayAggregate.count += 1
             weekdayAggregate.intensity += intensity
             weekdayAggregates[weekday] = weekdayAggregate
 
-            let timeBucket = Self.timeBucket(for: calendar.component(.hour, from: createdAt))
+            let timeBucket = Self.timeBucket(for: calendar.component(.hour, from: record.date))
             var timeAggregate = timeAggregates[timeBucket] ?? (0, 0)
             timeAggregate.count += 1
             timeAggregate.intensity += intensity
             timeAggregates[timeBucket] = timeAggregate
 
-            for tagName in MoodDataManager.tagNamesFromRecord(record) {
+            for tagName in record.tagNames {
                 var tagAggregate = mutableTagStats[tagName] ?? (0, 0, [:])
                 tagAggregate.count += 1
                 tagAggregate.intensity += intensity
@@ -290,11 +306,7 @@ final class ConsultationReportService {
                 mutableTagStats[tagName] = tagAggregate
             }
 
-            let recordCategories = Set(
-                (record.tags as? Set<ActivityTag> ?? [])
-                    .compactMap(Self.tagCategory(for:))
-            )
-            for category in recordCategories {
+            for category in Set(record.tagCategories) {
                 var domainAggregate = domainAggregates[category] ?? (0, 0, [:])
                 domainAggregate.count += 1
                 domainAggregate.intensity += intensity
@@ -303,11 +315,22 @@ final class ConsultationReportService {
             }
         }
 
+        let distribution = moodAggregates.mapValues { aggregate in
+            MoodDistributionDetail(
+                count: aggregate.count,
+                latestDate: aggregate.latestDate,
+                averageIntensity: Double(aggregate.intensity) / Double(max(aggregate.count, 1))
+            )
+        }
+        let rankedMoods = MoodDistributionRanker.rank(distribution)
+        let totalRecords = sample.totalRecords
+        let totalIntensity = records.reduce(0) { $0 + Double($1.intensity) }
+        let averageIntensity = totalIntensity / Double(totalRecords)
+
         let tags = mutableTagStats.map { name, aggregate in
             let dominantMood = aggregate.moods.max { lhs, rhs in
                 if lhs.value != rhs.value { return lhs.value < rhs.value }
-                return MoodType.allCases.firstIndex(of: lhs.key)! >
-                    MoodType.allCases.firstIndex(of: rhs.key)!
+                return Self.moodSortOrder(lhs.key) > Self.moodSortOrder(rhs.key)
             }?.key ?? .neutral
             return ConsultationReportTagStat(
                 name: name,
@@ -355,7 +378,6 @@ final class ConsultationReportService {
             return $0.averageIntensity > $1.averageIntensity
         }
 
-        let timeOrder = [0: 0, 1: 1, 2: 2, 3: 3]
         let timeOfDays = timeAggregates.map { bucket, aggregate in
             ConsultationReportPeriodStat(
                 name: Self.localizedTimeBucket(bucket),
@@ -364,22 +386,19 @@ final class ConsultationReportService {
             )
         }
         .sorted {
-            let leftOrder = timeOrder[Self.timeBucketOrderIndex($0.name)] ?? 99
-            let rightOrder = timeOrder[Self.timeBucketOrderIndex($1.name)] ?? 99
-            return leftOrder < rightOrder
+            Self.timeBucketOrderIndex($0.name) < Self.timeBucketOrderIndex($1.name)
         }
 
         let recordsWithNotes = records
             .filter { !($0.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-            .sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+            .sorted { $0.date > $1.date }
             .map { record in
                 ConsultationReportRecord(
-                    id: record.id ?? UUID(),
-                    date: record.createdAt ?? Date(),
-                    mood: MoodType.from(rawValue: record.moodType),
-                    intensity: Int(record.intensity),
-                    tags: MoodDataManager.tagNamesFromRecord(record)
-                        .map { MoodDataManager.displayName(forTagName: $0) },
+                    id: record.id,
+                    date: record.date,
+                    mood: record.mood,
+                    intensity: record.intensity,
+                    tags: record.tagNames.map { MoodDataManager.displayName(forTagName: $0) },
                     note: record.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 )
             }
@@ -404,7 +423,7 @@ final class ConsultationReportService {
             weekdays: weekdays,
             timeOfDays: timeOfDays,
             totalRecords: totalRecords,
-            activeDays: uniqueDays.count,
+            activeDays: sample.activeDays,
             periodDays: periodDays,
             averageIntensity: averageIntensity
         )
@@ -433,7 +452,7 @@ final class ConsultationReportService {
     }
 
     private static func makeTrend(
-        records: [MoodRecord],
+        records: [MoodRecordSnapshot],
         startDate: Date,
         endDate: Date
     ) -> ConsultationReportTrend {
@@ -452,16 +471,15 @@ final class ConsultationReportService {
 
         func makeSegment(from segmentStart: Date, to segmentEnd: Date) -> ConsultationReportTrendSegment {
             let segmentRecords = records.filter { record in
-                guard let date = record.createdAt else { return false }
-                return date >= segmentStart && date < segmentEnd
+                record.date >= segmentStart && record.date < segmentEnd
             }
-            let activeDays = Set(segmentRecords.compactMap { $0.createdAt?.startOfDay }).count
+            let activeDays = Set(segmentRecords.map { $0.date.startOfDay }).count
             let totalIntensity = segmentRecords.reduce(0) {
                 $0 + Double($1.intensity)
             }
             var moodCounts: [MoodType: Int] = [:]
             for record in segmentRecords {
-                moodCounts[MoodType.from(rawValue: record.moodType), default: 0] += 1
+                moodCounts[record.mood, default: 0] += 1
             }
             return ConsultationReportTrendSegment(
                 startDate: segmentStart,
@@ -481,11 +499,10 @@ final class ConsultationReportService {
         )
     }
 
-    private static func makeDateHighlights(records: [MoodRecord]) -> [ConsultationReportDateHighlight] {
-        var recordsByDay: [Date: [MoodRecord]] = [:]
+    private static func makeDateHighlights(records: [MoodRecordSnapshot]) -> [ConsultationReportDateHighlight] {
+        var recordsByDay: [Date: [MoodRecordSnapshot]] = [:]
         for record in records {
-            guard let date = record.createdAt?.startOfDay else { continue }
-            recordsByDay[date, default: []].append(record)
+            recordsByDay[record.date.startOfDay, default: []].append(record)
         }
 
         let days = recordsByDay.map { date, dayRecords -> ConsultationReportDayAggregate in
@@ -495,11 +512,11 @@ final class ConsultationReportService {
             var peakIntensity = 0
 
             for record in dayRecords {
-                let intensity = Int(record.intensity)
+                let intensity = record.intensity
                 totalIntensity += intensity
                 peakIntensity = max(peakIntensity, intensity)
-                moodCounts[MoodType.from(rawValue: record.moodType), default: 0] += 1
-                for tagName in MoodDataManager.tagNamesFromRecord(record) {
+                moodCounts[record.mood, default: 0] += 1
+                for tagName in record.tagNames {
                     tagCounts[tagName, default: 0] += 1
                 }
             }
@@ -595,15 +612,6 @@ final class ConsultationReportService {
         }
     }
 
-    private static func tagCategory(for tag: ActivityTag) -> TagCategory? {
-        if let rawCategory = tag.category,
-           let category = TagCategory(rawValue: rawCategory) {
-            return category
-        }
-        guard let name = tag.name else { return nil }
-        return PresetTag.category(for: name)
-    }
-
     private static func mostFrequentMood(in counts: [MoodType: Int]) -> MoodType? {
         var result: MoodType?
         var highestCount = 0
@@ -615,6 +623,10 @@ final class ConsultationReportService {
             }
         }
         return result
+    }
+
+    private static func moodSortOrder(_ mood: MoodType) -> Int {
+        MoodType.allCases.firstIndex(of: mood) ?? MoodType.allCases.count
     }
 
     private static func makePatterns(

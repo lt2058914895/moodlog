@@ -36,6 +36,7 @@ struct ProPaywallView: View {
                     } else {
                         purchaseSection
                     }
+                    legalSection
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -92,7 +93,7 @@ struct ProPaywallView: View {
                     .foregroundColor(Color("AccentColor"))
             }
 
-            Text(String(format: L.localized("pro.product_name"), L.localized("app.name")))
+            Text(String(format: L.localized("pro.product_name"), L.appDisplayName))
                 .font(.system(size: 26, weight: .bold))
                 .multilineTextAlignment(.center)
         }
@@ -183,6 +184,33 @@ struct ProPaywallView: View {
         .padding(18)
         .background(Color("SuccessColor").opacity(0.09))
         .cornerRadius(16)
+    }
+
+    private var legalSection: some View {
+        VStack(spacing: 10) {
+            Text(L.localized("pro.privacy_note"))
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 16) {
+                if let privacyURL = AppLinks.privacy {
+                    Link(L.localized("pro.privacy"), destination: privacyURL)
+                }
+                if AppLinks.privacy != nil && AppLinks.terms != nil {
+                    Text("·")
+                        .foregroundColor(.secondary)
+                }
+                if let termsURL = AppLinks.terms {
+                    Link(L.localized("pro.terms"), destination: termsURL)
+                }
+            }
+            .font(.caption)
+            .foregroundColor(Color("AccentColor"))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
     }
 
 }

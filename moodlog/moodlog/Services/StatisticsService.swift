@@ -16,11 +16,7 @@ protocol StatisticsProviding {
     func fetchTopTags(from startDate: Date, to endDate: Date, limit: Int) -> [(name: String, count: Int)]
     func fetchAvailableYears() -> [Int]
     func fetchStreakDays() -> Int
-    func fetchDayRecordCounts(year: Int, month: Int) -> [Date: Int]
-    func fetchDayPrimaryMoods(year: Int, month: Int) -> [Date: MoodType]
-    func fetchDayAverageIntensities(year: Int, month: Int) -> [Date: Double]
     func fetchCalendarMonthSnapshot(year: Int, month: Int, completion: @escaping (CalendarMonthSnapshot) -> Void)
-    func performQuery<T>(on queue: DispatchQueue, query: @escaping (NSManagedObjectContext) -> T, completion: @escaping (T) -> Void)
 }
 
 /// 统计查询服务（带缓存 + 数据库端聚合）
@@ -348,7 +344,10 @@ class StatisticsService: StatisticsProviding {
             for date in sortedDates {
                 if calendar.isDate(date, inSameDayAs: checkDate) {
                     streak += 1
-                    checkDate = calendar.date(byAdding: .day, value: -1, to: checkDate)!
+                    guard let previousDate = calendar.date(byAdding: .day, value: -1, to: checkDate) else {
+                        break
+                    }
+                    checkDate = previousDate
                 } else if date < checkDate {
                     break
                 }
@@ -474,157 +473,4 @@ class StatisticsService: StatisticsProviding {
         }
     }
 
-    func fetchDayRecordCounts(year: Int, month: Int) -> [Date: Int] {
-        let calendar = Calendar.current
-        var components = DateComponents()
-        components.year = year
-        components.month = month
-        components.day = 1
-        guard let monthStart = calendar.date(from: components) else { return [:] }
-        guard let monthEnd = calendar.date(byAdding: .month, value: 1, to: monthStart) else { return [:] }
-
-        let request: NSFetchRequest<NSDictionary> = NSFetchRequest(entityName: "MoodRecord")
-        request.predicate = NSPredicate(
-            format: "createdAt >= %@ AND createdAt < %@",
-            monthStart as CVarArg,
-            monthEnd as CVarArg
-        )
-        request.resultType = .dictionaryResultType
-
-        let dateDesc = NSExpressionDescription()
-        dateDesc.name = "createdDate"
-        dateDesc.expression = NSExpression(forKeyPath: "createdAt")
-        dateDesc.expressionResultType = .dateAttributeType
-
-        request.propertiesToFetch = [dateDesc]
-
-        var result: [Date: Int] = [:]
-        do {
-            let results = try viewContext.fetch(request) as? [[String: Any]] ?? []
-            for dict in results {
-                if let date = dict["createdDate"] as? Date {
-                    let dayStart = calendar.startOfDay(for: date)
-                    result[dayStart, default: 0] += 1
-                }
-            }
-        } catch {
-            Self.logger.error("Fetch day record counts failed: \(error.localizedDescription)")
-        }
-        return result
-    }
-
-    func fetchDayPrimaryMoods(year: Int, month: Int) -> [Date: MoodType] {
-        let calendar = Calendar.current
-        var components = DateComponents()
-        components.year = year
-        components.month = month
-        components.day = 1
-        guard let monthStart = calendar.date(from: components) else { return [:] }
-        guard let monthEnd = calendar.date(byAdding: .month, value: 1, to: monthStart) else { return [:] }
-
-        let request: NSFetchRequest<NSDictionary> = NSFetchRequest(entityName: "MoodRecord")
-        request.predicate = NSPredicate(
-            format: "createdAt >= %@ AND createdAt < %@",
-            monthStart as CVarArg,
-            monthEnd as CVarArg
-        )
-        request.resultType = .dictionaryResultType
-
-        let dateDesc = NSExpressionDescription()
-        dateDesc.name = "createdDate"
-        dateDesc.expression = NSExpression(forKeyPath: "createdAt")
-        dateDesc.expressionResultType = .dateAttributeType
-
-        let moodDesc = NSExpressionDescription()
-        moodDesc.name = "moodTypeValue"
-        moodDesc.expression = NSExpression(forKeyPath: "moodType")
-        moodDesc.expressionResultType = .stringAttributeType
-
-        let intensityDesc = NSExpressionDescription()
-        intensityDesc.name = "intensityValue"
-        intensityDesc.expression = NSExpression(forKeyPath: "intensity")
-        intensityDesc.expressionResultType = .integer16AttributeType
-
-        request.propertiesToFetch = [dateDesc, moodDesc, intensityDesc]
-        request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: false)]
-
-        var result: [Date: MoodType] = [:]
-        do {
-            let results = try viewContext.fetch(request) as? [[String: Any]] ?? []
-            for dict in results {
-                if let date = dict["createdDate"] as? Date,
-                   let moodStr = dict["moodTypeValue"] as? String,
-                   let moodType = MoodType(rawValue: moodStr) {
-                    let dayStart = calendar.startOfDay(for: date)
-                    if result[dayStart] == nil {
-                        result[dayStart] = moodType
-                    }
-                }
-            }
-        } catch {
-            Self.logger.error("Fetch day primary moods failed: \(error.localizedDescription)")
-        }
-        return result
-    }
-
-    func fetchDayAverageIntensities(year: Int, month: Int) -> [Date: Double] {
-        let calendar = Calendar.current
-        var components = DateComponents()
-        components.year = year
-        components.month = month
-        components.day = 1
-        guard let monthStart = calendar.date(from: components) else { return [:] }
-        guard let monthEnd = calendar.date(byAdding: .month, value: 1, to: monthStart) else { return [:] }
-
-        let request: NSFetchRequest<NSDictionary> = NSFetchRequest(entityName: "MoodRecord")
-        request.predicate = NSPredicate(
-            format: "createdAt >= %@ AND createdAt < %@",
-            monthStart as CVarArg,
-            monthEnd as CVarArg
-        )
-        request.resultType = .dictionaryResultType
-
-        let dateDesc = NSExpressionDescription()
-        dateDesc.name = "createdDate"
-        dateDesc.expression = NSExpression(forKeyPath: "createdAt")
-        dateDesc.expressionResultType = .dateAttributeType
-
-        let intensityDesc = NSExpressionDescription()
-        intensityDesc.name = "intensityValue"
-        intensityDesc.expression = NSExpression(forKeyPath: "intensity")
-        intensityDesc.expressionResultType = .integer16AttributeType
-
-        request.propertiesToFetch = [dateDesc, intensityDesc]
-
-        var dailyData: [Date: [Int]] = [:]
-        do {
-            let results = try viewContext.fetch(request) as? [[String: Any]] ?? []
-            for dict in results {
-                if let date = dict["createdDate"] as? Date,
-                   let intensity = dict["intensityValue"] as? Int {
-                    let dayStart = calendar.startOfDay(for: date)
-                    dailyData[dayStart, default: []].append(intensity)
-                }
-            }
-        } catch {
-            Self.logger.error("Fetch day average intensities failed: \(error.localizedDescription)")
-        }
-
-        return dailyData.mapValues { intensities in
-            Double(intensities.reduce(0, +)) / Double(intensities.count)
-        }
-    }
-
-    // MARK: - 后台查询
-
-    func performQuery<T>(on backgroundQueue: DispatchQueue = .global(qos: .userInitiated),
-                         query: @escaping (NSManagedObjectContext) -> T,
-                         completion: @escaping (T) -> Void) {
-        backgroundQueue.async {
-            let result = query(self.backgroundContext)
-            DispatchQueue.main.async {
-                completion(result)
-            }
-        }
-    }
 }

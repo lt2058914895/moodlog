@@ -45,6 +45,10 @@ final class ProEntitlementStore: ObservableObject {
             product = try await Product.products(for: [Self.lifetimeProductID]).first
         } catch {
             product = nil
+            lastError = String(
+                format: L.localized("pro.product_load_failed"),
+                error.localizedDescription
+            )
         }
         isLoading = false
     }

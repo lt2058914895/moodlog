@@ -33,7 +33,7 @@ enum ConsultationReportPDFError: LocalizedError {
     }
 }
 
-final class ConsultationReportPDFRenderer {
+final class ConsultationReportPDFRenderer: @unchecked Sendable {
     private let pageRect = CGRect(x: 0, y: 0, width: 595, height: 842)
     private let margin: CGFloat = 48
 
@@ -72,7 +72,6 @@ final class ConsultationReportPDFRenderer {
             drawTitle(report: report, writer: writer)
             drawOverview(report: report, writer: writer)
             drawStatistics(report: report, writer: writer)
-            drawPatterns(report: report, writer: writer)
             drawDateHighlights(report: report, writer: writer)
             drawQuestions(report: report, writer: writer)
             drawSelectedNotes(report: report, selectedIDs: selectedNoteIDs, writer: writer)
@@ -85,6 +84,7 @@ final class ConsultationReportPDFRenderer {
         drawTrend(report: report, writer: writer)
         drawDistribution(report: report, writer: writer)
         drawTags(report: report, writer: writer)
+        drawPatterns(report: report, writer: writer)
         drawDomains(report: report, writer: writer)
         drawTimePatterns(report: report, writer: writer)
     }
@@ -92,7 +92,9 @@ final class ConsultationReportPDFRenderer {
     func writePDF(_ data: Data) throws -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let filename = "MoodLog-EmotionReport-\(formatter.string(from: Date())).pdf"
+        let appName = Self.filenameComponent(from: L.appDisplayName)
+        let reportName = Self.filenameComponent(from: L.localized("report.title"))
+        let filename = "\(appName)-\(reportName)-\(formatter.string(from: Date())).pdf"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
 
         do {
@@ -422,6 +424,13 @@ final class ConsultationReportPDFRenderer {
             color: PDFPalette.secondary,
             spacingAfter: 0
         )
+    }
+
+    private static func filenameComponent(from text: String) -> String {
+        let invalidCharacters = CharacterSet(charactersIn: "/:\\")
+        let components = text.components(separatedBy: invalidCharacters)
+        let sanitized = components.filter { !$0.isEmpty }.joined(separator: "-")
+        return sanitized.isEmpty ? "report" : sanitized
     }
 
     private func dateRangeText(_ report: ConsultationReportSnapshot) -> String {
@@ -888,7 +897,7 @@ private final class PDFPageWriter {
 
     private func finishPage() {
         let footerY = pageRect.height - margin
-        let footer = L.localized("report.pdf_footer")
+        let footer = L.localized("report.pdf_footer", args: L.appDisplayName)
         (footer as NSString).draw(
             at: CGPoint(x: margin, y: footerY),
             withAttributes: [

@@ -11,7 +11,6 @@ import os.log
 
 /// 标签管理协议
 protocol TagManaging {
-    func getOrCreateTag(name: String, category: TagCategory, emoji: String, isCustom: Bool) -> ActivityTag
     func fetchFrequentTags(limit: Int) -> [ActivityTag]
     func fetchCustomTags() -> [ActivityTag]
     func fetchTagByName(_ name: String) -> ActivityTag?
@@ -31,65 +30,6 @@ class TagRepository: TagManaging {
          backgroundContext: NSManagedObjectContext = PersistenceController.shared.backgroundContext) {
         self.viewContext = viewContext
         self.backgroundContext = backgroundContext
-    }
-
-    // MARK: - 获取或创建标签（后台写入）
-
-    func getOrCreateTag(name: String, category: TagCategory = .lifeEvent, emoji: String = "📋", isCustom: Bool = false) -> ActivityTag {
-        // 先在主上下文查找已有标签
-        let request: NSFetchRequest<ActivityTag> = ActivityTag.fetchRequest()
-        request.predicate = NSPredicate(format: "name == %@", name)
-        request.fetchLimit = 1
-
-        if let existing = try? viewContext.fetch(request).first {
-            // 更新使用次数和最后使用时间在后台上下文
-            let objectID = existing.objectID
-            backgroundContext.performAndWait {
-                let bgTag = backgroundContext.object(with: objectID) as? ActivityTag
-                bgTag?.usageCount += 1
-                bgTag?.lastUsedAt = Date()
-                try? backgroundContext.save()
-            }
-            return existing
-        }
-
-        // 创建新标签在后台上下文
-        var createdObjectID: NSManagedObjectID?
-        backgroundContext.performAndWait {
-            let tag = ActivityTag(context: backgroundContext)
-            tag.id = UUID()
-            tag.name = name
-            tag.category = category.rawValue
-            tag.emoji = emoji
-            tag.isCustom = isCustom
-            tag.usageCount = 1
-            tag.lastUsedAt = Date()
-            tag.createdAt = Date()
-            do {
-                try backgroundContext.save()
-                createdObjectID = tag.objectID
-            } catch {
-                Self.logger.error("Failed to create tag: \(error.localizedDescription)")
-            }
-        }
-
-        if let objectID = createdObjectID,
-           let tag = try? viewContext.existingObject(with: objectID) as? ActivityTag {
-            return tag
-        }
-
-        // 降级：返回一个在主上下文中的标签
-        let tag = ActivityTag(context: viewContext)
-        tag.id = UUID()
-        tag.name = name
-        tag.category = category.rawValue
-        tag.emoji = emoji
-        tag.isCustom = isCustom
-        tag.usageCount = 1
-        tag.lastUsedAt = Date()
-        tag.createdAt = Date()
-        try? viewContext.save()
-        return tag
     }
 
     // MARK: - 读取（主上下文）
@@ -157,8 +97,11 @@ class TagRepository: TagManaging {
     }
 
     func fetchTagByName(_ name: String) -> ActivityTag? {
+        let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedName.isEmpty else { return nil }
+
         let request: NSFetchRequest<ActivityTag> = ActivityTag.fetchRequest()
-        request.predicate = NSPredicate(format: "name == %@", name)
+        request.predicate = NSPredicate(format: "name == %@", normalizedName)
         request.fetchLimit = 1
         return try? viewContext.fetch(request).first
     }
@@ -166,13 +109,18 @@ class TagRepository: TagManaging {
     // MARK: - 写入（后台上下文）
 
     func createCustomTag(name: String, category: TagCategory, emoji: String) throws -> ActivityTag {
+        let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedName.isEmpty else {
+            throw MoodDataError.invalidData("Tag name cannot be empty")
+        }
+
         var createdObjectID: NSManagedObjectID?
         var createError: MoodDataError?
 
         backgroundContext.performAndWait {
             let tag = ActivityTag(context: backgroundContext)
             tag.id = UUID()
-            tag.name = name
+            tag.name = normalizedName
             tag.category = category.rawValue
             tag.emoji = emoji
             tag.isCustom = true
@@ -206,10 +154,16 @@ class TagRepository: TagManaging {
 
         backgroundContext.performAndWait {
             do {
-                let bgTag = backgroundContext.object(with: objectID)
+                guard let bgTag = try backgroundContext.existingObject(with: objectID) as? ActivityTag else {
+                    throw MoodDataError.objectNotFound
+                }
                 backgroundContext.delete(bgTag)
                 try backgroundContext.save()
+            } catch let error as MoodDataError {
+                backgroundContext.rollback()
+                deleteError = error
             } catch {
+                backgroundContext.rollback()
                 Self.logger.error("Failed to delete custom tag: \(error.localizedDescription)")
                 deleteError = .deleteFailed(error.localizedDescription)
             }

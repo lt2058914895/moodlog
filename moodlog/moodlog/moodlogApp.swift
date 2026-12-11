@@ -19,7 +19,9 @@ struct moodlogApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if hasCompletedOnboarding {
+            if let storeLoadError = persistenceController.storeLoadError {
+                PersistenceErrorView(error: storeLoadError)
+            } else if hasCompletedOnboarding {
                 MainTabView()
                     .environment(\.managedObjectContext, persistenceController.container.viewContext)
             } else {
@@ -41,5 +43,37 @@ struct moodlogApp: App {
         defaults.removeObject(forKey: "dailyReminderEnabled")
         defaults.removeObject(forKey: "dailyReminderHour")
         defaults.removeObject(forKey: "dailyReminderMinute")
+    }
+}
+
+private struct PersistenceErrorView: View {
+    let error: Error
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "externaldrive.badge.exclamationmark")
+                .font(.system(size: 42, weight: .medium))
+                .foregroundColor(Color("WarningColor"))
+
+            Text(L.localized("persistence.error_title"))
+                .font(.title3.bold())
+                .multilineTextAlignment(.center)
+
+            Text(L.localized("persistence.error_message"))
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(error.localizedDescription)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .textSelection(.enabled)
+        }
+        .padding(28)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(UIColor.systemGroupedBackground))
     }
 }

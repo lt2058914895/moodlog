@@ -140,6 +140,7 @@
 "error.fetch_failed" = "查询数据失败：%@";
 "error.tag_creation_failed" = "创建标签失败：%@";
 "error.invalid_data" = "数据无效：%@";
+"error.object_not_found" = "这条数据已不存在，请刷新后重试。";
 
 // MARK: - Stage 2: Onboarding / Share / Profile
 "tab.profile" = "我的";
@@ -174,23 +175,11 @@
 "profile.library_nav_title" = "情绪图书馆";
 "profile.library_shelf_title" = "我的书架";
 "profile.library_shelf_subtitle" = "9 本情绪集";
-"profile.library_dominant" = "这段时间最常出现「%@」";
 "profile.library_page_subtitle" = "欢迎来到你的情绪图书馆";
 "profile.library_total" = "总记录";
 "profile.library_book_count" = "收录次数";
-"profile.library_book_average" = "平均强度 %.1f";
 "profile.library_book_latest" = "最近收录";
-"profile.library_book_empty" = "尚未收录";
-"profile.library_book_number" = "#%03d";
-"profile.library_book_label" = "情绪集";
-"profile.library_book_subtitle" = "一本记录同类感受的情绪集";
-"profile.library_detail_title" = "情绪集";
-"profile.library_detail_time" = "收录时间";
 "profile.library_detail_intensity" = "情绪强度";
-"profile.library_detail_tags" = "触发标签";
-"profile.library_detail_note" = "书页内容";
-"profile.library_no_tags" = "这一页没有标签";
-"profile.library_no_note" = "这一页还没有写文字";
 "profile.library_empty" = "书架暂时是空的";
 "profile.library_archive_name" = "THE MOOD ARCHIVE";
 "profile.library_archive_intro" = "这里收藏着你的情绪痕迹。九本情绪集各守一种感受：有的页数密集，有的仍被封存。轻触书脊，就能翻开属于它的记忆。";
@@ -203,9 +192,12 @@
 "profile.library_book_count_format" = "%d 页";
 "profile.library_summary_empty" = "这本情绪集还未开启。当同类感受被记录后，它会在书架上逐渐显露出来。";
 "profile.library_summary_filled" = "这本《%@》已收录 %d 页，平均强度 %.1f。最近一次书写是 %@。";
-"profile.library_timeline_title" = "每日书页";
 "profile.library_timeline_empty" = "还没有可翻阅的书页";
 "profile.library_intensity_format" = "强度 %d";
+
+// 本地数据加载失败
+"persistence.error_title" = "无法打开本地数据";
+"persistence.error_message" = "情绪记录暂时无法读取。请关闭后重新打开 App；如果问题仍然存在，请勿删除 App，先通过“我的”页联系支持。";
 "profile.export_format" = "导出为 %@";
 "profile.export_failed" = "导出失败，请重试";
 "export.csv_header" = "时间,情绪,强度,标签,备注";
@@ -339,7 +331,6 @@
 "report.custom_end" = "结束";
 "report.records" = "记录";
 "report.active_days" = "有记录天数";
-"report.avg_intensity" = "平均强度";
 "report.no_data" = "这段时间还没有记录";
 "report.mood_dominant" = "你的心情以「%@」为主";
 "report.mood_spread" = "你的心情在「%@」和「%@」之间";
@@ -350,6 +341,9 @@
 "report.notes_hint" = "备注默认不进入报告。请只勾选你愿意保留在报告中的内容；这里最多显示最近 30 条带备注记录。";
 "report.notes_empty" = "这个时间段没有包含备注的记录";
 "report.loading" = "正在整理本地记录…";
+"report.load_error_title" = "暂时无法生成报告";
+"report.load_error_message" = "读取本地记录时出现问题，请稍后重试。";
+"report.retry" = "重试";
 "report.pattern_no_data" = "这段时间还没有足够的数据形成观察。";
 "report.pattern_top_mood" = "「%@」出现 %d 次，占全部记录的 %.0f%%。";
 "report.pattern_tag" = "「%@」被记录 %d 次，最常伴随「%@」。";
@@ -421,4 +415,4 @@
 "report.export_unavailable" = "暂时无法打开系统操作面板，请稍后重试。";
 "report.export_accessibility_hint" = "选择保存、分享或打印这份情绪报告";
 "report.pdf_disclaimer" = "本报告仅用于自我觉察，不构成医疗诊断、治疗建议或心理治疗服务。";
-"report.pdf_footer" = "情绪猫 · 本机生成 · 仅供自我觉察，不构成医疗建议";
+"report.pdf_footer" = "%@ · 本机生成 · 仅供自我觉察，不构成医疗建议";

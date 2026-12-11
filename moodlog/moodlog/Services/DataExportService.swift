@@ -59,13 +59,17 @@ class DataExportService: ObservableObject {
         return rows.joined(separator: "\n")
     }
 
-    /// CSV 单行转义：字段含逗号/引号/换行时用双引号包裹
+    /// CSV 单行转义，并阻止表格软件把用户内容当作公式执行。
     private func csvRow(_ fields: String...) -> String {
         fields.map { f -> String in
-            if f.contains(",") || f.contains("\"") || f.contains("\n") {
-                return "\"" + f.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            let escapedPrefix = "=+-@"
+            let value = f.first.map { escapedPrefix.contains($0) } == true
+                ? "'\(f)"
+                : f
+            if value.contains(",") || value.contains("\"") || value.contains("\n") {
+                return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
             }
-            return f
+            return value
         }.joined(separator: ",")
     }
 

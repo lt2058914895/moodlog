@@ -13,16 +13,28 @@ import Photos
 
 /// 弹出系统分享面板（UIActivityViewController）
 @MainActor
-func presentShareSheet(items: [Any]) {
+@discardableResult
+func presentShareSheet(
+    items: [Any],
+    completion: (() -> Void)? = nil
+) -> Bool {
     guard let scene = UIApplication.shared.connectedScenes
         .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
           let window = scene.keyWindow ?? scene.windows.first,
-          var topController = window.rootViewController else { return }
+          var topController = window.rootViewController else {
+        completion?()
+        return false
+    }
     // sheet/弹窗之上再弹分享面板，必须找最顶层控制器，否则会被 UIKit 静默拒绝
     while let presented = topController.presentedViewController {
         topController = presented
     }
     let activity = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    activity.completionWithItemsHandler = { _, _, _, _ in
+        DispatchQueue.main.async {
+            completion?()
+        }
+    }
     // iPad 兼容
     if let pop = activity.popoverPresentationController {
         pop.sourceView = topController.view
@@ -30,6 +42,7 @@ func presentShareSheet(items: [Any]) {
         pop.permittedArrowDirections = []
     }
     topController.present(activity, animated: true)
+    return true
 }
 
 /// 将 SwiftUI 视图渲染为 UIImage（透明底、@3x，圆角由视图自身 clipShape 保证）

@@ -9,14 +9,24 @@ import SwiftUI
 
 /// App 对外链接常量
 enum AppLinks {
+    static let appStoreURLString = "https://apps.apple.com/app/id6791829175"
+
     /// App Store 地址
-    static let appStore = URL(string: "https://apps.apple.com/app/id6791829175")!
+    static var appStore: URL? {
+        URL(string: appStoreURLString)
+    }
     /// App Store 评分页（直接跳转撰写评价）
-    static let appStoreReview = URL(string: "itms-apps://apps.apple.com/app/id6791829175?action=write-review")!
+    static var appStoreReview: URL? {
+        URL(string: "itms-apps://apps.apple.com/app/id6791829175?action=write-review")
+    }
     /// 隐私协议
-    static let privacy = URL(string: "https://lt2058914895.github.io/moodlog/privacy.html")!
+    static var privacy: URL? {
+        URL(string: "https://lt2058914895.github.io/moodlog/privacy.html")
+    }
     /// 服务条款
-    static let terms = URL(string: "https://lt2058914895.github.io/moodlog/terms.html")!
+    static var terms: URL? {
+        URL(string: "https://lt2058914895.github.io/moodlog/terms.html")
+    }
 }
 
 struct ProfileView: View {
@@ -180,13 +190,7 @@ struct ProfileView: View {
                 HStack(spacing: 6) {
                     Text(L.localized("profile.pro_title"))
                         .font(.subheadline.bold())
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Color("AccentColor"), Color("InfoColor")],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
+                        .foregroundColor(Color("AccentColor"))
                     Spacer()
                     HStack(spacing: 4) {
                         Image(systemName: proStore.isPro ? "checkmark.seal.fill" : "lock.fill")
@@ -239,8 +243,8 @@ struct ProfileView: View {
         .background(
             LinearGradient(
                 colors: [
-                    Color("AccentColor").opacity(0.16),
-                    Color("AccentLightColor").opacity(0.08)
+                    Color("AccentColor").opacity(0.30),
+                    Color("AccentLightColor").opacity(0.18)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -473,7 +477,10 @@ struct ProfileView: View {
     // MARK: - 数据
 
     private var appShareText: String {
-        String(format: L.localized("profile.share_app_text"), AppLinks.appStore.absoluteString)
+        String(
+            format: L.localized("profile.share_app_text"),
+            AppLinks.appStoreURLString
+        )
     }
 
     private var appVersionString: String {
@@ -483,7 +490,9 @@ struct ProfileView: View {
     // MARK: - 操作
 
     private func requestAppReview() {
-        openURL(AppLinks.appStoreReview)
+        if let reviewURL = AppLinks.appStoreReview {
+            openURL(reviewURL)
+        }
     }
 
     private func performExport(_ fmt: ExportFormat) {
@@ -493,11 +502,23 @@ struct ProfileView: View {
         let data = Data(content.utf8)
         do {
             try data.write(to: tempURL, options: .atomic)
-            presentShareSheet(items: [tempURL])
+            let didPresent = presentShareSheet(items: [tempURL]) {
+                Self.removeTemporaryFile(at: tempURL)
+            }
+            if !didPresent {
+                Self.removeTemporaryFile(at: tempURL)
+                exportToast = L.localized("profile.export_failed")
+                clearToast()
+            }
         } catch {
+            Self.removeTemporaryFile(at: tempURL)
             exportToast = L.localized("profile.export_failed")
             clearToast()
         }
+    }
+
+    private static func removeTemporaryFile(at url: URL) {
+        try? FileManager.default.removeItem(at: url)
     }
 
     private func clearToast() {

@@ -180,7 +180,7 @@ extension InsightTimeRange {
         let end = date.endOfDay
         let totalDays = max(weeks, 1) * 7
         let startOfToday = calendar.startOfDay(for: date)
-        let start = calendar.date(byAdding: .day, value: -(totalDays - 1), to: startOfToday)!
+        let start = calendar.date(byAdding: .day, value: -(totalDays - 1), to: startOfToday) ?? startOfToday
         return (start, end)
     }
 }

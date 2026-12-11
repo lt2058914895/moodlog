@@ -17,12 +17,6 @@ enum CacheKey {
     }
     static let streakDays = "streak_days"
     static let availableYears = "available_years"
-    static func dayRecordCount(year: Int, month: Int) -> String {
-        "day_count_\(year)_\(month)"
-    }
-    static func dayPrimaryMood(year: Int, month: Int) -> String {
-        "day_mood_\(year)_\(month)"
-    }
 }
 
 /// 缓存管理协议

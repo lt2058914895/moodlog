@@ -23,6 +23,7 @@ enum MoodDataError: LocalizedError {
     case fetchFailed(String)
     case tagCreationFailed(String)
     case invalidData(String)
+    case objectNotFound
 
     var errorDescription: String? {
         switch self {
@@ -32,6 +33,7 @@ enum MoodDataError: LocalizedError {
         case .fetchFailed(let detail): return String(format: L.localized("error.fetch_failed"), detail)
         case .tagCreationFailed(let detail): return String(format: L.localized("error.tag_creation_failed"), detail)
         case .invalidData(let detail): return String(format: L.localized("error.invalid_data"), detail)
+        case .objectNotFound: return L.localized("error.object_not_found")
         }
     }
 }
@@ -43,20 +45,17 @@ protocol MoodDataManaging: ObservableObject {
     var lastError: MoodDataError? { get set }
 
     // MoodRecord CRUD
-    func createMoodRecord(moodType: MoodType, intensity: Int, tagNames: [String], note: String?) throws -> MoodRecord
     func fetchAllRecords() -> [MoodRecord]
     func fetchRecords(from startDate: Date, to endDate: Date) -> [MoodRecord]
     func fetchRecords(for date: Date) -> [MoodRecord]
     func fetchRecords(limit: Int, offset: Int) -> [MoodRecord]
+    func fetchReportSnapshots(from startDate: Date, to endDate: Date) async throws -> [MoodRecordSnapshot]
     /// 记录总数（count 查询，不加载对象）
     func fetchRecordCount() -> Int
     /// 指定日期记录数（count 查询，不加载对象）
     func fetchRecordCount(for date: Date) -> Int
     /// 最近一条记录时间（fetchLimit=1）
     func fetchLatestRecordDate() -> Date?
-    func deleteRecord(_ record: MoodRecord) throws
-    func deleteRecords(_ records: [MoodRecord]) throws
-    func updateMoodRecord(_ record: MoodRecord, moodType: MoodType, intensity: Int, tagNames: [String], note: String?) throws
 
     // MoodRecord Async CRUD（异步，不阻塞主线程）
     func createMoodRecordAsync(moodType: MoodType, intensity: Int, tagNames: [String], note: String?) async throws -> MoodRecord
@@ -65,7 +64,6 @@ protocol MoodDataManaging: ObservableObject {
     func updateMoodRecordAsync(_ record: MoodRecord, moodType: MoodType, intensity: Int, tagNames: [String], note: String?) async throws
 
     // Tag
-    func getOrCreateTag(name: String, category: TagCategory, emoji: String, isCustom: Bool) -> ActivityTag
     func fetchFrequentTags(limit: Int) -> [ActivityTag]
     func fetchCustomTags() -> [ActivityTag]
     func fetchTagByName(_ name: String) -> ActivityTag?
@@ -79,11 +77,7 @@ protocol MoodDataManaging: ObservableObject {
     func fetchTopTags(from startDate: Date, to endDate: Date, limit: Int) -> [(name: String, count: Int)]
     func fetchAvailableYears() -> [Int]
     func fetchStreakDays() -> Int
-    func fetchDayRecordCounts(year: Int, month: Int) -> [Date: Int]
-    func fetchDayPrimaryMoods(year: Int, month: Int) -> [Date: MoodType]
-    func fetchDayAverageIntensities(year: Int, month: Int) -> [Date: Double]
     func fetchCalendarMonthSnapshot(year: Int, month: Int, completion: @escaping (CalendarMonthSnapshot) -> Void)
-    func performQuery<T>(on queue: DispatchQueue, query: @escaping (NSManagedObjectContext) -> T, completion: @escaping (T) -> Void)
 
     // 辅助
     static func tagNamesFromRecord(_ record: MoodRecord) -> [String]
@@ -123,35 +117,7 @@ class MoodDataManager: MoodDataManaging {
         self.statisticsService = StatisticsService(viewContext: container.viewContext, backgroundContext: backgroundContext, cache: self.cacheManager)
     }
 
-    // 便利初始化（用于测试注入）
-    convenience init(recordRepository: MoodRecordRepository,
-                     tagRepository: TagRepository,
-                     statisticsService: StatisticsService,
-                     cacheManager: CacheManaging) {
-        self.init(container: recordRepository.container,
-                  backgroundContext: recordRepository.backgroundContext,
-                  cacheManager: cacheManager)
-    }
-
     // MARK: - MoodRecord CRUD（委托）
-
-    func createMoodRecord(moodType: MoodType, intensity: Int, tagNames: [String] = [], note: String? = nil) throws -> MoodRecord {
-        do {
-            let record = try recordRepository.createMoodRecord(
-                moodType: moodType, intensity: intensity, tagNames: tagNames, note: note
-            )
-            cacheManager.clearCache()
-            notifyDataChange()
-            return record
-        } catch let error as MoodDataError {
-            lastError = error
-            throw error
-        } catch {
-            let moodError = MoodDataError.createFailed(error.localizedDescription)
-            lastError = moodError
-            throw moodError
-        }
-    }
 
     func fetchAllRecords() -> [MoodRecord] { recordRepository.fetchAllRecords() }
     func fetchRecordCount() -> Int { recordRepository.fetchRecordCount() }
@@ -159,50 +125,8 @@ class MoodDataManager: MoodDataManaging {
     func fetchLatestRecordDate() -> Date? { recordRepository.fetchLatestRecordDate() }
     func fetchRecords(from startDate: Date, to endDate: Date) -> [MoodRecord] { recordRepository.fetchRecords(from: startDate, to: endDate) }
     func fetchRecords(for date: Date) -> [MoodRecord] { recordRepository.fetchRecords(for: date) }
-
-    func deleteRecord(_ record: MoodRecord) throws {
-        do {
-            try recordRepository.deleteRecord(record)
-            cacheManager.clearCache()
-            notifyDataChange()
-        } catch let error as MoodDataError {
-            lastError = error
-            throw error
-        } catch {
-            let moodError = MoodDataError.deleteFailed(error.localizedDescription)
-            lastError = moodError
-            throw moodError
-        }
-    }
-
-    func deleteRecords(_ records: [MoodRecord]) throws {
-        do {
-            try recordRepository.deleteRecords(records)
-            cacheManager.clearCache()
-            notifyDataChange()
-        } catch let error as MoodDataError {
-            lastError = error
-            throw error
-        } catch {
-            let moodError = MoodDataError.deleteFailed(error.localizedDescription)
-            lastError = moodError
-            throw moodError
-        }
-    }
-
-    func updateMoodRecord(_ record: MoodRecord, moodType: MoodType, intensity: Int, tagNames: [String], note: String?) throws {
-        do {
-            try recordRepository.updateMoodRecord(record, moodType: moodType, intensity: intensity, tagNames: tagNames, note: note)
-            cacheManager.clearCache()
-            notifyDataChange()
-        } catch let error as MoodDataError {
-            lastError = error
-            throw error
-        } catch {
-            let moodError = MoodDataError.updateFailed(error.localizedDescription)
-            lastError = moodError
-            throw moodError
-        }
+    func fetchReportSnapshots(from startDate: Date, to endDate: Date) async throws -> [MoodRecordSnapshot] {
+        try await recordRepository.fetchReportSnapshots(from: startDate, to: endDate)
     }
 
     // MARK: - MoodRecord Async CRUD（异步委托）
@@ -276,10 +200,6 @@ class MoodDataManager: MoodDataManaging {
 
     // MARK: - Tag（委托）
 
-    func getOrCreateTag(name: String, category: TagCategory = .lifeEvent, emoji: String = "📋", isCustom: Bool = false) -> ActivityTag {
-        tagRepository.getOrCreateTag(name: name, category: category, emoji: emoji, isCustom: isCustom)
-    }
-
     func fetchFrequentTags(limit: Int = 8) -> [ActivityTag] { tagRepository.fetchFrequentTags(limit: limit) }
     func fetchCustomTags() -> [ActivityTag] { tagRepository.fetchCustomTags() }
     func fetchTagByName(_ name: String) -> ActivityTag? { tagRepository.fetchTagByName(name) }
@@ -312,17 +232,8 @@ class MoodDataManager: MoodDataManaging {
 
     func fetchAvailableYears() -> [Int] { statisticsService.fetchAvailableYears() }
     func fetchStreakDays() -> Int { statisticsService.fetchStreakDays() }
-    func fetchDayRecordCounts(year: Int, month: Int) -> [Date: Int] { statisticsService.fetchDayRecordCounts(year: year, month: month) }
-    func fetchDayPrimaryMoods(year: Int, month: Int) -> [Date: MoodType] { statisticsService.fetchDayPrimaryMoods(year: year, month: month) }
-    func fetchDayAverageIntensities(year: Int, month: Int) -> [Date: Double] { statisticsService.fetchDayAverageIntensities(year: year, month: month) }
     func fetchCalendarMonthSnapshot(year: Int, month: Int, completion: @escaping (CalendarMonthSnapshot) -> Void) {
         statisticsService.fetchCalendarMonthSnapshot(year: year, month: month, completion: completion)
-    }
-
-    func performQuery<T>(on queue: DispatchQueue = .global(qos: .userInitiated),
-                         query: @escaping (NSManagedObjectContext) -> T,
-                         completion: @escaping (T) -> Void) {
-        statisticsService.performQuery(on: queue, query: query, completion: completion)
     }
 
     // MARK: - 辅助方法

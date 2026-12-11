@@ -115,7 +115,8 @@ class CalendarViewModel: ObservableObject {
     // MARK: - 日期选择
 
     func selectDate(_ date: Date) {
-        if selectedDate != nil && Calendar.current.isDate(date, inSameDayAs: selectedDate!) {
+        if let currentSelection = selectedDate,
+           Calendar.current.isDate(date, inSameDayAs: currentSelection) {
             // 再次点击已选中日期，取消选中
             selectedDate = nil
             recordsForSelectedDate = []

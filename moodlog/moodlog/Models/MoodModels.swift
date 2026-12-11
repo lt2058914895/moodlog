@@ -9,7 +9,7 @@
 import SwiftUI
 
 // MARK: - 情绪类型
-enum MoodType: String, CaseIterable, Codable {
+enum MoodType: String, CaseIterable, Codable, Sendable {
     case happy = "happy"       // 😊 开心
     case sad = "sad"           // 😢 难过
     case angry = "angry"       // 😠 生气
@@ -93,6 +93,17 @@ struct MoodDistributionDetail: Equatable {
     let averageIntensity: Double
 }
 
+/// 情绪报告使用的纯值记录快照，可安全跨线程聚合。
+struct MoodRecordSnapshot: Sendable {
+    let id: UUID
+    let date: Date
+    let mood: MoodType
+    let intensity: Int
+    let tagNames: [String]
+    let tagCategories: [TagCategory]
+    let note: String?
+}
+
 /// 日历页一次后台查询返回的整月快照
 struct CalendarMonthSnapshot {
     let dayRecordCounts: [Date: Int]
@@ -134,7 +145,7 @@ enum MoodDistributionRule {
 }
 
 /// 统一排序后的情绪分布统计
-struct MoodDistributionStat: Identifiable, Hashable {
+struct MoodDistributionStat: Identifiable, Hashable, Sendable {
     let mood: MoodType
     let count: Int
     let percentage: Double
@@ -192,7 +203,7 @@ struct MoodBookStats: Identifiable, Hashable, Codable {
 }
 
 // MARK: - 活动标签分类
-enum TagCategory: String, CaseIterable, Codable {
+enum TagCategory: String, CaseIterable, Codable, Sendable {
     case relationship = "relationship"   // 💔 情感关系
     case work = "work"                   // 💼 工作职场
     case family = "family"               // 👨‍👩‍👧 家庭关系
@@ -509,17 +520,17 @@ extension Date {
     }
 
     var endOfDay: Date {
-        Calendar.current.date(byAdding: .day, value: 1, to: startOfDay)!
+        Calendar.current.date(byAdding: .day, value: 1, to: startOfDay) ?? self
     }
 
     var startOfMonth: Date {
         let components = Calendar.current.dateComponents([.year, .month], from: self)
-        return Calendar.current.date(from: components)!
+        return Calendar.current.date(from: components) ?? startOfDay
     }
 
     var startOfWeek: Date {
         let components = Calendar.current.dateComponents([.yearForWeekOfYear, .weekOfYear], from: self)
-        return Calendar.current.date(from: components)!
+        return Calendar.current.date(from: components) ?? startOfDay
     }
 
     var daysInMonth: Int {

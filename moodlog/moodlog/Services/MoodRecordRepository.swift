@@ -11,25 +11,26 @@ import os.log
 
 /// 情绪记录仓储协议
 protocol MoodRecordManaging {
-    func createMoodRecord(
+    func fetchAllRecords() -> [MoodRecord]
+    func fetchRecords(from startDate: Date, to endDate: Date) -> [MoodRecord]
+    func fetchRecords(for date: Date) -> [MoodRecord]
+    func fetchReportSnapshots(from startDate: Date, to endDate: Date) async throws -> [MoodRecordSnapshot]
+
+    func createMoodRecordAsync(
         moodType: MoodType,
         intensity: Int,
         tagNames: [String],
         note: String?
-    ) throws -> MoodRecord
-
-    func fetchAllRecords() -> [MoodRecord]
-    func fetchRecords(from startDate: Date, to endDate: Date) -> [MoodRecord]
-    func fetchRecords(for date: Date) -> [MoodRecord]
-    func deleteRecord(_ record: MoodRecord) throws
-    func deleteRecords(_ records: [MoodRecord]) throws
-    func updateMoodRecord(
+    ) async throws -> MoodRecord
+    func deleteRecordAsync(_ record: MoodRecord) async throws
+    func deleteRecordsAsync(_ records: [MoodRecord]) async throws
+    func updateMoodRecordAsync(
         _ record: MoodRecord,
         moodType: MoodType,
         intensity: Int,
         tagNames: [String],
         note: String?
-    ) throws
+    ) async throws
 
     /// 辅助方法
     static func tagNamesFromRecord(_ record: MoodRecord) -> [String]
@@ -85,60 +86,6 @@ class MoodRecordRepository: MoodRecordManaging {
                 }
             }
         }
-    }
-
-    // MARK: - Create（后台写入）
-
-    func createMoodRecord(
-        moodType: MoodType,
-        intensity: Int,
-        tagNames: [String] = [],
-        note: String? = nil
-    ) throws -> MoodRecord {
-        Self.logger.info("Creating mood record: \(moodType.rawValue), intensity: \(intensity)")
-
-        // 在后台上下文中创建记录
-        var createdObjectID: NSManagedObjectID?
-        var createError: MoodDataError?
-
-        backgroundContext.performAndWait {
-            let record = MoodRecord(context: backgroundContext)
-            record.id = UUID()
-            record.moodType = moodType.rawValue
-            record.intensity = Int16(intensity)
-            record.note = note
-            record.createdAt = Date()
-            record.updatedAt = Date()
-
-            // 建立标签关系并更新使用时间
-            let tags = getOrCreateTagsByNames(tagNames, in: backgroundContext)
-            for tag in tags {
-                tag.lastUsedAt = Date()
-                tag.usageCount += 1
-            }
-            record.tags = NSSet(array: tags)
-
-            do {
-                try backgroundContext.save()
-                createdObjectID = record.objectID
-                Self.logger.info("Mood record created successfully on background context")
-            } catch let saveError {
-                Self.logger.error("Failed to create mood record: \(saveError.localizedDescription)")
-                backgroundContext.rollback()
-                createError = .createFailed(saveError.localizedDescription)
-            }
-        }
-
-        if let createError = createError {
-            throw createError
-        }
-
-        // 通过 objectID 在主上下文中获取刚创建的记录
-        guard let objectID = createdObjectID,
-              let record = try? viewContext.existingObject(with: objectID) as? MoodRecord else {
-            throw MoodDataError.createFailed("Failed to fetch created record")
-        }
-        return record
     }
 
     // MARK: - Read（主上下文读取）
@@ -224,93 +171,45 @@ class MoodRecordRepository: MoodRecordManaging {
         fetchRecords(from: date.startOfDay, to: date.endOfDay)
     }
 
-    // MARK: - Delete（后台写入）
+    /// 在后台上下文读取报告所需的纯值快照，避免把托管对象带到其他线程。
+    func fetchReportSnapshots(
+        from startDate: Date,
+        to endDate: Date
+    ) async throws -> [MoodRecordSnapshot] {
+        try await performAsync { context in
+            let request: NSFetchRequest<MoodRecord> = MoodRecord.fetchRequest()
+            request.predicate = NSPredicate(
+                format: "createdAt >= %@ AND createdAt < %@",
+                startDate as CVarArg,
+                endDate as CVarArg
+            )
+            request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
+            request.relationshipKeyPathsForPrefetching = ["tags"]
+            request.fetchBatchSize = 50
 
-    func deleteRecord(_ record: MoodRecord) throws {
-        Self.logger.info("Deleting mood record")
-
-        let objectID = record.objectID
-        var deleteError: MoodDataError?
-
-        backgroundContext.performAndWait {
             do {
-                let bgRecord = backgroundContext.object(with: objectID)
-                backgroundContext.delete(bgRecord)
-                try backgroundContext.save()
-            } catch {
-                Self.logger.error("Failed to delete mood record: \(error.localizedDescription)")
-                deleteError = .deleteFailed(error.localizedDescription)
-            }
-        }
-
-        if let deleteError = deleteError {
-            throw deleteError
-        }
-    }
-
-    func deleteRecords(_ records: [MoodRecord]) throws {
-        Self.logger.info("Batch deleting \(records.count) records")
-
-        let objectIDs = records.map { $0.objectID }
-        var deleteError: MoodDataError?
-
-        backgroundContext.performAndWait {
-            do {
-                for objectID in objectIDs {
-                    let bgRecord = backgroundContext.object(with: objectID)
-                    backgroundContext.delete(bgRecord)
+                let records = try context.fetch(request)
+                return records.compactMap { record in
+                    guard let date = record.createdAt else { return nil }
+                    let tags = record.tags as? Set<ActivityTag> ?? []
+                    let tagNames = Set(tags.compactMap { Self.normalizedTagName($0.name) })
+                    let categories = Set(tags.compactMap(Self.tagCategory(for:)))
+                    return MoodRecordSnapshot(
+                        id: record.id ?? UUID(),
+                        date: date,
+                        mood: MoodType.from(rawValue: record.moodType),
+                        intensity: Int(record.intensity),
+                        tagNames: tagNames.sorted(),
+                        tagCategories: categories.sorted { $0.rawValue < $1.rawValue },
+                        note: record.note
+                    )
                 }
-                try backgroundContext.save()
             } catch {
-                Self.logger.error("Batch delete failed: \(error.localizedDescription)")
-                deleteError = .deleteFailed(error.localizedDescription)
+                Self.logger.error(
+                    "Fetch report snapshots from \(startDate) to \(endDate) failed: \(error.localizedDescription)"
+                )
+                throw MoodDataError.fetchFailed(error.localizedDescription)
             }
-        }
-
-        if let deleteError = deleteError {
-            throw deleteError
-        }
-    }
-
-    // MARK: - Update（后台写入）
-
-    func updateMoodRecord(
-        _ record: MoodRecord,
-        moodType: MoodType,
-        intensity: Int,
-        tagNames: [String],
-        note: String?
-    ) throws {
-        Self.logger.info("Updating mood record")
-
-        let objectID = record.objectID
-        var updateError: MoodDataError?
-
-        backgroundContext.performAndWait {
-            do {
-                let bgRecord = backgroundContext.object(with: objectID) as? MoodRecord
-                bgRecord?.moodType = moodType.rawValue
-                bgRecord?.intensity = Int16(intensity)
-                bgRecord?.note = note
-                bgRecord?.updatedAt = Date()
-
-                // 更新标签关系并更新使用时间
-                let tags = getOrCreateTagsByNames(tagNames, in: backgroundContext)
-                for tag in tags {
-                    tag.lastUsedAt = Date()
-                    tag.usageCount += 1
-                }
-                bgRecord?.tags = NSSet(array: tags)
-
-                try backgroundContext.save()
-            } catch {
-                Self.logger.error("Failed to update mood record: \(error.localizedDescription)")
-                updateError = .updateFailed(error.localizedDescription)
-            }
-        }
-
-        if let updateError = updateError {
-            throw updateError
         }
     }
 
@@ -326,25 +225,27 @@ class MoodRecordRepository: MoodRecordManaging {
         Self.logger.info("Creating mood record (async): \(moodType.rawValue), intensity: \(intensity)")
 
         let objectID: NSManagedObjectID = try await performAsync { ctx in
-            let record = MoodRecord(context: ctx)
-            record.id = UUID()
-            record.moodType = moodType.rawValue
-            record.intensity = Int16(intensity)
-            record.note = note
-            record.createdAt = Date()
-            record.updatedAt = Date()
-
-            let tags = self.getOrCreateTagsByNames(tagNames, in: ctx)
-            for tag in tags {
-                tag.lastUsedAt = Date()
-                tag.usageCount += 1
-            }
-            record.tags = NSSet(array: tags)
-
             do {
+                let record = MoodRecord(context: ctx)
+                record.id = UUID()
+                record.moodType = moodType.rawValue
+                record.intensity = Self.clampedIntensity(intensity)
+                record.note = note
+                record.createdAt = Date()
+                record.updatedAt = Date()
+
+                let tags = try self.getOrCreateTagsByNames(tagNames, in: ctx)
+                for tag in tags {
+                    Self.incrementUsage(for: tag)
+                }
+                record.tags = NSSet(array: tags)
+
                 try ctx.save()
                 Self.logger.info("Mood record created successfully (async)")
                 return record.objectID
+            } catch let error as MoodDataError {
+                ctx.rollback()
+                throw error
             } catch {
                 ctx.rollback()
                 Self.logger.error("Failed to create mood record: \(error.localizedDescription)")
@@ -354,8 +255,8 @@ class MoodRecordRepository: MoodRecordManaging {
 
         // 在主上下文中获取刚创建的记录
         return try await performOnViewContextAsync { ctx in
-            guard let record = try? ctx.existingObject(with: objectID) as? MoodRecord else {
-                throw MoodDataError.createFailed("Failed to fetch created record")
+            guard let record = try ctx.existingObject(with: objectID) as? MoodRecord else {
+                throw MoodDataError.objectNotFound
             }
             return record
         }
@@ -368,10 +269,17 @@ class MoodRecordRepository: MoodRecordManaging {
 
         try await performAsync { ctx in
             do {
-                let bgRecord = ctx.object(with: objectID)
+                guard let bgRecord = try ctx.existingObject(with: objectID) as? MoodRecord else {
+                    throw MoodDataError.objectNotFound
+                }
+                Self.decrementUsage(for: bgRecord.tags)
                 ctx.delete(bgRecord)
                 try ctx.save()
+            } catch let error as MoodDataError {
+                ctx.rollback()
+                throw error
             } catch {
+                ctx.rollback()
                 Self.logger.error("Failed to delete mood record: \(error.localizedDescription)")
                 throw MoodDataError.deleteFailed(error.localizedDescription)
             }
@@ -381,16 +289,23 @@ class MoodRecordRepository: MoodRecordManaging {
     /// 异步批量删除记录
     func deleteRecordsAsync(_ records: [MoodRecord]) async throws {
         Self.logger.info("Batch deleting \(records.count) records (async)")
-        let objectIDs = records.map { $0.objectID }
+        let objectIDs = Set(records.map { $0.objectID })
 
         try await performAsync { ctx in
             do {
                 for objectID in objectIDs {
-                    let bgRecord = ctx.object(with: objectID)
+                    guard let bgRecord = try ctx.existingObject(with: objectID) as? MoodRecord else {
+                        throw MoodDataError.objectNotFound
+                    }
+                    Self.decrementUsage(for: bgRecord.tags)
                     ctx.delete(bgRecord)
                 }
                 try ctx.save()
+            } catch let error as MoodDataError {
+                ctx.rollback()
+                throw error
             } catch {
+                ctx.rollback()
                 Self.logger.error("Batch delete failed: \(error.localizedDescription)")
                 throw MoodDataError.deleteFailed(error.localizedDescription)
             }
@@ -410,21 +325,34 @@ class MoodRecordRepository: MoodRecordManaging {
 
         try await performAsync { ctx in
             do {
-                let bgRecord = ctx.object(with: objectID) as? MoodRecord
-                bgRecord?.moodType = moodType.rawValue
-                bgRecord?.intensity = Int16(intensity)
-                bgRecord?.note = note
-                bgRecord?.updatedAt = Date()
-
-                let tags = self.getOrCreateTagsByNames(tagNames, in: ctx)
-                for tag in tags {
-                    tag.lastUsedAt = Date()
-                    tag.usageCount += 1
+                guard let bgRecord = try ctx.existingObject(with: objectID) as? MoodRecord else {
+                    throw MoodDataError.objectNotFound
                 }
-                bgRecord?.tags = NSSet(array: tags)
+
+                let oldTags = bgRecord.tags as? Set<ActivityTag> ?? []
+                let oldNames = Set(oldTags.compactMap(\.name))
+                let normalizedNames = Set(Self.normalizedTagNames(tagNames))
+                let tags = try self.getOrCreateTagsByNames(Array(normalizedNames), in: ctx)
+
+                for tag in oldTags where !normalizedNames.contains(tag.name ?? "") {
+                    Self.decrementUsage(for: tag)
+                }
+                for tag in tags where !oldNames.contains(tag.name ?? "") {
+                    Self.incrementUsage(for: tag)
+                }
+
+                bgRecord.moodType = moodType.rawValue
+                bgRecord.intensity = Self.clampedIntensity(intensity)
+                bgRecord.note = note
+                bgRecord.updatedAt = Date()
+                bgRecord.tags = NSSet(array: tags)
 
                 try ctx.save()
+            } catch let error as MoodDataError {
+                ctx.rollback()
+                throw error
             } catch {
+                ctx.rollback()
                 Self.logger.error("Failed to update mood record: \(error.localizedDescription)")
                 throw MoodDataError.updateFailed(error.localizedDescription)
             }
@@ -452,34 +380,87 @@ class MoodRecordRepository: MoodRecordManaging {
     static func tagNamesFromRecord(_ record: MoodRecord) -> [String] {
         // 统一走 tags 关系
         guard let tags = record.tags as? Set<ActivityTag> else { return [] }
-        return tags.compactMap { $0.name }.sorted()
+        return Array(Set(tags.compactMap { normalizedTagName($0.name) })).sorted()
     }
 
     /// 在指定上下文中按名称 getOrCreate ActivityTag（保证 tags 关系完整，不依赖标签预初始化）
-    private func getOrCreateTagsByNames(_ names: [String], in context: NSManagedObjectContext) -> [ActivityTag] {
-        guard !names.isEmpty else { return [] }
+    private func getOrCreateTagsByNames(_ names: [String], in context: NSManagedObjectContext) throws -> [ActivityTag] {
+        let normalizedNames = Self.normalizedTagNames(names)
+        guard !normalizedNames.isEmpty else { return [] }
+
         let request: NSFetchRequest<ActivityTag> = ActivityTag.fetchRequest()
-        request.predicate = NSPredicate(format: "name IN %@", names)
-        do {
-            let existing = try context.fetch(request)
-            let existingNames = Set(existing.compactMap { $0.name })
-            var result = existing
-            // 不存在的名称创建为标签（预设标签带正确 emoji/分类，其余用默认值）
-            for name in names where !existingNames.contains(name) {
-                let tag = ActivityTag(context: context)
-                tag.id = UUID()
-                tag.name = name
-                tag.category = (PresetTag.category(for: name) ?? .lifeEvent).rawValue
-                tag.emoji = PresetTag.emoji(for: name) ?? "📋"
-                tag.isCustom = false
-                tag.usageCount = 0
-                tag.createdAt = Date()
-                result.append(tag)
+        request.predicate = NSPredicate(format: "name IN %@", normalizedNames)
+
+        let existing = try context.fetch(request)
+        var tagsByName: [String: ActivityTag] = [:]
+        for tag in existing {
+            guard let name = Self.normalizedTagName(tag.name),
+                  tagsByName[name] == nil else {
+                continue
             }
-            return result
-        } catch {
-            Self.logger.error("Get-or-create tags by names failed: \(error.localizedDescription)")
-            return []
+            tagsByName[name] = tag
         }
+
+        for name in normalizedNames where tagsByName[name] == nil {
+            let tag = ActivityTag(context: context)
+            tag.id = UUID()
+            tag.name = name
+            tag.category = (PresetTag.category(for: name) ?? .lifeEvent).rawValue
+            tag.emoji = PresetTag.emoji(for: name) ?? "📋"
+            tag.isCustom = false
+            tag.usageCount = 0
+            tag.createdAt = Date()
+            tagsByName[name] = tag
+        }
+
+        return normalizedNames.compactMap { tagsByName[$0] }
+    }
+
+    private static func normalizedTagNames(_ names: [String]) -> [String] {
+        var seen = Set<String>()
+        return names.compactMap { rawName in
+            guard let name = normalizedTagName(rawName),
+                  seen.insert(name).inserted else {
+                return nil
+            }
+            return name
+        }
+    }
+
+    private static func normalizedTagName(_ rawName: String?) -> String? {
+        guard let name = rawName?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty else {
+            return nil
+        }
+        return name
+    }
+
+    private static func tagCategory(for tag: ActivityTag) -> TagCategory? {
+        if let rawCategory = tag.category,
+           let category = TagCategory(rawValue: rawCategory) {
+            return category
+        }
+        guard let name = normalizedTagName(tag.name) else { return nil }
+        return PresetTag.category(for: name)
+    }
+
+    private static func clampedIntensity(_ intensity: Int) -> Int16 {
+        Int16(clamping: intensity)
+    }
+
+    private static func incrementUsage(for tag: ActivityTag, at date: Date = Date()) {
+        let nextValue = min(Int(tag.usageCount) + 1, Int(Int16.max))
+        tag.usageCount = Int16(clamping: max(nextValue, 0))
+        tag.lastUsedAt = date
+    }
+
+    private static func decrementUsage(for tags: NSSet?) {
+        guard let tags = tags as? Set<ActivityTag> else { return }
+        tags.forEach(decrementUsage(for:))
+    }
+
+    private static func decrementUsage(for tag: ActivityTag) {
+        let nextValue = max(Int(tag.usageCount) - 1, 0)
+        tag.usageCount = Int16(clamping: nextValue)
     }
 }
