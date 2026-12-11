@@ -17,6 +17,7 @@ struct MoodLibraryView: View {
         MoodBookStats(mood: $0, count: 0, averageIntensity: 0, latestDate: nil)
     }
     @State private var welcomeTitleWidth: CGFloat = 104
+    @State private var unopenedMoodName: String?
 
     private var recordCount: Int {
         books.reduce(0) { $0 + $1.count }
@@ -64,6 +65,26 @@ struct MoodLibraryView: View {
         .task { loadBookStats() }
         .onReceive(NotificationCenter.default.publisher(for: .moodDataDidChange)) { _ in
             loadBookStats()
+        }
+        .alert(
+            String(
+                format: L.localized("profile.library_unopened_alert_title"),
+                unopenedMoodName ?? ""
+            ),
+            isPresented: Binding(
+                get: { unopenedMoodName != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        unopenedMoodName = nil
+                    }
+                }
+            )
+        ) {
+            Button(L.localized("profile.library_unopened_alert_confirm"), role: .cancel) {
+                unopenedMoodName = nil
+            }
+        } message: {
+            Text(L.localized("profile.library_unopened_alert_message"))
         }
     }
 
@@ -304,13 +325,33 @@ struct MoodLibraryView: View {
         .frame(maxWidth: 134, alignment: .center)
     }
 
+    @ViewBuilder
     private func bookButton(_ book: MoodBookStats) -> some View {
-        NavigationLink {
-            MoodBookDetailView(stats: book)
-        } label: {
-            MoodBookCover(stats: book)
+        if book.count > 0 {
+            NavigationLink {
+                MoodBookDetailView(stats: book)
+            } label: {
+                MoodBookCover(stats: book)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(book.mood.displayName)
+            .accessibilityValue(
+                String(
+                    format: L.localized("profile.library_book_count_format"),
+                    book.count
+                )
+            )
+        } else {
+            Button {
+                unopenedMoodName = book.mood.displayName
+            } label: {
+                MoodBookCover(stats: book)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(book.mood.displayName)
+            .accessibilityValue(L.localized("profile.library_unopened"))
+            .accessibilityHint(L.localized("profile.library_unopened_alert_message"))
         }
-        .buttonStyle(.plain)
     }
 
     private func loadBookStats() {
@@ -349,6 +390,7 @@ private struct MoodBookCover: View {
     let stats: MoodBookStats
 
     private var mood: MoodType { stats.mood }
+    private var isOpened: Bool { stats.count > 0 }
 
     private var usesDeepCover: Bool {
         mood == .happy || mood == .sad
@@ -430,9 +472,19 @@ private struct MoodBookCover: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay {
+                if !isOpened {
+                    semiTransparentCoverOverlay
+                }
+            }
             .shadow(color: Color(hex: "3A2A1A").opacity(0.20), radius: 18, y: 12)
             .shadow(color: .black.opacity(0.14), radius: 12, y: 9)
-        .opacity(stats.count == 0 ? 0.94 : 1)
+    }
+
+    private var semiTransparentCoverOverlay: some View {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(Color.white.opacity(0.58))
+            .allowsHitTesting(false)
     }
 
     private var coverMotifOpacity: Double {

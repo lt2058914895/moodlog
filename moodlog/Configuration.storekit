@@ -10,12 +10,12 @@
       "internalID" : "B89C9EC4-B5F5-431C-A174-C94A74411D13",
       "localizations" : [
         {
-          "description" : "永久解锁咨询准备报告、长期规律和情绪档案。",
+          "description" : "永久解锁情绪报告、长期规律和情绪档案。",
           "displayName" : "情绪猫 Pro 永久版",
           "locale" : "zh_CN"
         },
         {
-          "description" : "Unlock consultation preparation reports, long-term patterns, and your mood archive forever.",
+          "description" : "Unlock Emotion Reports, long-term patterns, and your mood archive forever.",
           "displayName" : "Mood Cat Pro Lifetime",
           "locale" : "en_US"
         }

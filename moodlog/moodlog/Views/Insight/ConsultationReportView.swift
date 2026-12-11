@@ -2,10 +2,49 @@
 //  ConsultationReportView.swift
 //  moodlog
 //
-//  Pro report preview, note selection and on-device PDF export.
+//  Free in-app emotion report with Pro export actions.
 //
 
 import SwiftUI
+import UIKit
+
+private enum ReportExportAction: String, CaseIterable, Identifiable {
+    case save
+    case share
+    case print
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .save:
+            return L.localized("report.export_save")
+        case .share:
+            return L.localized("report.export_share")
+        case .print:
+            return L.localized("report.export_print")
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .save:
+            return "folder.badge.plus"
+        case .share:
+            return "square.and.arrow.up"
+        case .print:
+            return "printer"
+        }
+    }
+}
+
+private enum ReportExportError: LocalizedError {
+    case presentationUnavailable
+
+    var errorDescription: String? {
+        L.localized("report.export_unavailable")
+    }
+}
 
 struct ConsultationReportView: View {
     private enum CustomRangeField: String, Identifiable {
@@ -29,6 +68,12 @@ struct ConsultationReportView: View {
         return formatter
     }()
 
+    private static let compactDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter
+    }()
+
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store: ProEntitlementStore
 
@@ -38,11 +83,13 @@ struct ConsultationReportView: View {
     @State private var editingCustomRangeField: CustomRangeField?
     @State private var draftCustomDate = Date()
     @State private var report: ConsultationReportSnapshot?
+    @State private var sampleStatus: ConsultationReportSample?
     @State private var selectedNoteIDs: Set<UUID> = []
-    @State private var generatedPDF: URL?
-    @State private var isRendering = false
-    @State private var errorMessage: String?
+    @State private var showExportOptions = false
     @State private var showPaywall = false
+    @State private var pendingExportAction: ReportExportAction?
+    @State private var isExporting = false
+    @State private var errorMessage: String?
 
     private let service = ConsultationReportService()
     private let renderer = ConsultationReportPDFRenderer()
@@ -61,20 +108,36 @@ struct ConsultationReportView: View {
                 }
 
                 if let report {
-                    summaryCard(report)
-                    sampleGate(report)
-                    previewInsight(report)
-                    fullInsight(report)
+                    reportOverview(report)
+                    trendSection(report)
+                    moodSection(report)
+                    tagSection(report)
+                    domainSection(report)
+                    timeSection(report)
+                    patternSection(report)
+                    dateHighlightSection(report)
+                    questionSection(report)
                     noteSelection(report)
-                    actionSection(report)
+                    disclaimerSection
+                } else if let sampleStatus {
+                    insufficientSampleCard(sampleStatus)
                 } else {
                     loadingCard
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 48)
+            .padding(.bottom, 36)
         }
         .background(Color(UIColor.systemGroupedBackground))
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let report, report.meetsMinimumSample {
+                exportSection(report)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+                    .background(.ultraThinMaterial)
+            }
+        }
         .navigationTitle(L.localized("report.title"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -104,13 +167,26 @@ struct ConsultationReportView: View {
         .onChange(of: customEnd) { _ in
             if selectedRange == .custom { loadReport() }
         }
-        .onChange(of: selectedNoteIDs) { _ in
-            generatedPDF = nil
+        .confirmationDialog(
+            L.localized("report.export_title"),
+            isPresented: $showExportOptions,
+            titleVisibility: .visible
+        ) {
+            if let report {
+                ForEach(ReportExportAction.allCases) { action in
+                    Button {
+                        requestExport(action, report: report)
+                    } label: {
+                        Label(action.title, systemImage: action.iconName)
+                    }
+                }
+            }
+            Button(L.localized("report.export_cancel"), role: .cancel) {}
         }
-        .sheet(isPresented: $showPaywall) {
+        .sheet(isPresented: $showPaywall, onDismiss: continueExportAfterPaywall) {
             ProPaywallView(store: store)
         }
-        .alert(L.localized("checkin.alert_title"), isPresented: Binding(
+        .alert(L.localized("report.export_error_title"), isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
@@ -243,210 +319,446 @@ struct ConsultationReportView: View {
         editingCustomRangeField = nil
     }
 
-    private func summaryCard(_ report: ConsultationReportSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(report.dominantDescription)
-                        .font(.title3.bold())
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(dateRangeText(report))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                Spacer(minLength: 12)
-                moodIcons(report)
-            }
+    private func insufficientSampleCard(_ sample: ConsultationReportSample) -> some View {
+        VStack(spacing: 18) {
+            Image(systemName: "hourglass")
+                .font(.title2)
+                .foregroundColor(Color("AccentColor"))
 
-            HStack(spacing: 0) {
-                summaryMetric("\(report.totalRecords)", L.localized("report.records"))
-                summaryDivider
-                summaryMetric("\(report.activeDays)", L.localized("report.active_days"))
-                summaryDivider
-                summaryMetric(String(format: "%.1f", report.averageIntensity), L.localized("report.avg_intensity"))
-            }
-        }
-        .padding(18)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color("AccentColor").opacity(0.13),
-                    Color("AccentLightColor").opacity(0.08)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
-        .cornerRadius(20)
-    }
+            Text(L.localized("report.not_ready_title"))
+                .font(.headline)
 
-    private func moodIcons(_ report: ConsultationReportSnapshot) -> some View {
-        HStack(spacing: -8) {
-            ForEach(Array(report.moods.prefix(2).enumerated()), id: \.element.id) { index, mood in
-                Image(mood.mood.imageName)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: index == 0 ? 54 : 40, height: index == 0 ? 54 : 40)
-            }
-        }
-    }
-
-    private func summaryMetric(_ value: String, _ title: String) -> some View {
-        VStack(spacing: 3) {
-            Text(value)
-                .font(.system(size: 18, weight: .bold, design: .rounded))
-            Text(title)
-                .font(.caption2)
-                .foregroundColor(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var summaryDivider: some View {
-        Rectangle()
-            .fill(Color(UIColor.separator).opacity(0.4))
-            .frame(width: 1, height: 30)
-    }
-
-    private func sampleGate(_ report: ConsultationReportSnapshot) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: report.meetsMinimumSample ? "checkmark.seal.fill" : "info.circle.fill")
-                .foregroundColor(report.meetsMinimumSample ? Color("SuccessColor") : Color("WarningColor"))
-            Text(
-                report.meetsMinimumSample
-                    ? L.localized("report.sample_ready")
-                    : L.localized("report.sample_insufficient")
-            )
-            .font(.caption)
+            Text(String(
+                format: L.localized("report.sample_progress"),
+                sample.totalRecords,
+                sample.activeDays,
+                ConsultationReportSample.minimumRecords,
+                ConsultationReportSample.minimumActiveDays
+            ))
+            .font(.subheadline)
             .foregroundColor(.secondary)
+            .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .background(Color(UIColor.secondarySystemGroupedBackground))
-        .cornerRadius(14)
-    }
 
-    private func previewInsight(_ report: ConsultationReportSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(L.localized("report.preview_title"))
-                    .font(.headline)
-                Spacer()
-                Text(L.localized("report.preview_badge"))
-                    .font(.caption2.bold())
-                    .foregroundColor(Color("AccentColor"))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Color("AccentColor").opacity(0.1)))
-            }
-
-            if let pattern = report.patterns.first {
-                Text(pattern)
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(L.localized("report.pattern_no_data"))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-
-            ForEach(report.moods.prefix(3)) { mood in
-                reportBar(
-                    label: mood.mood.displayName,
-                    trailing: String(format: "%.0f%%", mood.percentage),
-                    ratio: mood.percentage / 100,
-                    color: mood.mood.color
+            VStack(spacing: 14) {
+                sampleProgressRow(
+                    title: L.localized("report.records"),
+                    value: sample.totalRecords,
+                    target: ConsultationReportSample.minimumRecords
+                )
+                sampleProgressRow(
+                    title: L.localized("report.active_days"),
+                    value: sample.activeDays,
+                    target: ConsultationReportSample.minimumActiveDays
                 )
             }
         }
-        .padding(18)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 30)
         .background(Color(UIColor.secondarySystemGroupedBackground))
         .cornerRadius(18)
     }
 
-    private func fullInsight(_ report: ConsultationReportSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+    private func sampleProgressRow(title: String, value: Int, target: Int) -> some View {
+        VStack(spacing: 7) {
             HStack {
-                Text(L.localized("report.full_title"))
-                    .font(.headline)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundColor(.secondary)
                 Spacer()
-                Image(systemName: "sparkles")
+                Text("\(min(value, target)) / \(target)")
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundColor(.secondary)
+            }
+            ProgressView(value: Double(min(value, target)), total: Double(max(target, 1)))
+                .tint(Color("AccentColor"))
+        }
+    }
+
+    private func reportOverview(_ report: ConsultationReportSnapshot) -> some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 6) {
+                Text(L.appDisplayName)
+                    .font(.caption.weight(.bold))
                     .foregroundColor(Color("AccentColor"))
-            }
 
-            if report.patterns.count > 1 {
-                VStack(alignment: .leading, spacing: 9) {
-                    ForEach(Array(report.patterns.dropFirst().enumerated()), id: \.offset) { _, pattern in
-                        HStack(alignment: .top, spacing: 8) {
-                            Circle()
-                                .fill(Color("AccentColor"))
-                                .frame(width: 5, height: 5)
-                                .padding(.top, 7)
-                            Text(pattern)
-                                .font(.subheadline)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-            }
+                Text(L.localized("report.pdf_overview"))
+                    .font(.title2.bold())
+                    .frame(maxWidth: .infinity)
 
-            if !report.tags.isEmpty {
-                Divider()
-                Text(L.localized("report.tags_title"))
-                    .font(.subheadline.bold())
-                ForEach(report.tags.prefix(5)) { tag in
-                    HStack {
-                        Text(tag.displayName)
-                            .font(.subheadline)
-                        Spacer()
-                        Text(String(format: L.localized("report.tag_meta"), tag.count, tag.dominantMood.displayName))
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
+                Text(dateRangeText(report))
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
             }
 
             Divider()
-            Text(L.localized("report.questions_title"))
-                .font(.subheadline.bold())
+
+            Text(report.dominantDescription)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 12),
+                    GridItem(.flexible(), spacing: 12)
+                ],
+                spacing: 16
+            ) {
+                metric(title: L.localized("report.pdf_records"), value: "\(report.totalRecords)")
+                metric(title: L.localized("report.pdf_active_days"), value: "\(report.activeDays)")
+                metric(
+                    title: L.localized("report.pdf_avg_intensity"),
+                    value: String(format: "%.1f", report.averageIntensity)
+                )
+                metric(title: L.localized("report.pdf_record_rate"), value: coverageText(report))
+            }
+
+            Text(String(
+                format: L.localized("report.pdf_generated_note"),
+                report.totalRecords,
+                report.activeDays
+            ))
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(20)
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .cornerRadius(18)
+    }
+
+    private func metric(title: String, value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.title3.monospacedDigit().weight(.bold))
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(title)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func trendSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_trend"), icon: "waveform.path.ecg") {
+            if !report.trend.isAvailable {
+                Text(String(
+                    format: L.localized("report.pdf_trend_insufficient"),
+                    ConsultationReportTrend.minimumSegmentRecords,
+                    ConsultationReportTrend.minimumSegmentActiveDays
+                ))
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(alignment: .top, spacing: 14) {
+                    trendSegment(
+                        label: L.localized("report.pdf_trend_first_half"),
+                        segment: report.trend.firstHalf
+                    )
+
+                    Divider()
+
+                    trendSegment(
+                        label: L.localized("report.pdf_trend_second_half"),
+                        segment: report.trend.secondHalf
+                    )
+                }
+
+                Divider()
+
+                let first = report.trend.firstHalf
+                let second = report.trend.secondHalf
+                VStack(spacing: 10) {
+                    summaryRow(
+                        title: L.localized("report.pdf_avg_intensity"),
+                        value: String(format: "%.1f → %.1f", first.averageIntensity, second.averageIntensity)
+                    )
+                    summaryRow(
+                        title: L.localized("report.pdf_trend_change"),
+                        value: trendChangeText(second.averageIntensity - first.averageIntensity)
+                    )
+                    summaryRow(
+                        title: L.localized("report.pdf_trend_mood"),
+                        value: "\(first.dominantMood?.displayName ?? "-") → \(second.dominantMood?.displayName ?? "-")"
+                    )
+                }
+            }
+        }
+    }
+
+    private func trendSegment(
+        label: String,
+        segment: ConsultationReportTrendSegment
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(.secondary)
+            Text(compactDateRange(from: segment.startDate, to: segment.endDate))
+                .font(.caption2)
+                .foregroundColor(.secondary)
+            HStack(spacing: 5) {
+                Text(segment.dominantMood?.emoji ?? "")
+                Text(segment.dominantMood?.displayName ?? L.localized("report.no_data"))
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            Text(String(
+                format: L.localized("report.pdf_trend_meta"),
+                segment.recordCount,
+                segment.activeDays
+            ))
+            .font(.caption2)
+            .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func summaryRow(title: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(.caption)
+                .foregroundColor(.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private func moodSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_moods"), icon: "chart.bar.fill") {
+            let maxCount = max(report.moods.first?.count ?? 1, 1)
+            ForEach(report.moods.prefix(6)) { mood in
+                barRow(
+                    label: "\(mood.mood.emoji) \(mood.mood.displayName)",
+                    value: String(format: "%.0f%%", mood.percentage),
+                    ratio: CGFloat(mood.count) / CGFloat(maxCount),
+                    color: mood.mood.color
+                )
+            }
+        }
+    }
+
+    private func tagSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_tags"), icon: "tag.fill") {
+            let eligibleTags = report.tags.filter { $0.count >= 3 }
+            if eligibleTags.isEmpty {
+                emptySectionText(L.localized("report.pdf_not_enough_tags"))
+            } else {
+                let maxCount = max(eligibleTags.first?.count ?? 1, 1)
+                ForEach(eligibleTags.prefix(6)) { tag in
+                    barRow(
+                        label: tag.displayName,
+                        value: String(
+                            format: L.localized("report.pdf_tag_value"),
+                            tag.count,
+                            tag.averageIntensity
+                        ),
+                        ratio: CGFloat(tag.count) / CGFloat(maxCount),
+                        color: tag.dominantMood.color
+                    )
+                }
+            }
+        }
+    }
+
+    private func domainSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_domains"), icon: "square.grid.2x2.fill") {
+            Text(L.localized("report.pdf_domains_caption"))
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            let eligibleDomains = report.domains.filter { $0.count >= 2 }
+            if eligibleDomains.isEmpty {
+                emptySectionText(L.localized("report.pdf_domains_insufficient"))
+            } else {
+                let maxCount = max(eligibleDomains.first?.count ?? 1, 1)
+                ForEach(eligibleDomains.prefix(5)) { domain in
+                    barRow(
+                        label: "\(domain.category.emoji) \(domain.displayName)",
+                        value: String(
+                            format: L.localized("report.pdf_domain_value"),
+                            domain.count,
+                            domain.averageIntensity
+                        ),
+                        ratio: CGFloat(domain.count) / CGFloat(maxCount),
+                        color: domain.dominantMood.color
+                    )
+                }
+            }
+        }
+    }
+
+    private func timeSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_time_patterns"), icon: "clock.fill") {
+            if !report.weekdays.isEmpty {
+                Text(L.localized("report.weekday_label"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.secondary)
+                let maxWeekdayCount = max(report.weekdays.first?.count ?? 1, 1)
+                ForEach(report.weekdays.prefix(7)) { weekday in
+                    barRow(
+                        label: weekday.name,
+                        value: String(
+                            format: L.localized("report.period_value"),
+                            weekday.count,
+                            weekday.averageIntensity
+                        ),
+                        ratio: CGFloat(weekday.count) / CGFloat(maxWeekdayCount),
+                        color: Color("AccentColor")
+                    )
+                }
+            }
+
+            if !report.weekdays.isEmpty && !report.timeOfDays.isEmpty {
+                Divider()
+            }
+
+            if !report.timeOfDays.isEmpty {
+                Text(L.localized("report.time_of_day_label"))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.secondary)
+                let maxTimeCount = max(report.timeOfDays.map(\.count).max() ?? 1, 1)
+                ForEach(report.timeOfDays) { time in
+                    barRow(
+                        label: time.name,
+                        value: String(
+                            format: L.localized("report.period_value"),
+                            time.count,
+                            time.averageIntensity
+                        ),
+                        ratio: CGFloat(time.count) / CGFloat(maxTimeCount),
+                        color: Color("InfoColor")
+                    )
+                }
+            }
+        }
+    }
+
+    private func patternSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_patterns"), icon: "sparkles") {
+            if report.patterns.isEmpty {
+                emptySectionText(L.localized("report.pattern_no_data"))
+            } else {
+                ForEach(Array(report.patterns.enumerated()), id: \.offset) { _, pattern in
+                    HStack(alignment: .top, spacing: 10) {
+                        Circle()
+                            .fill(Color("AccentColor"))
+                            .frame(width: 5, height: 5)
+                            .padding(.top, 7)
+                        Text(pattern)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private func dateHighlightSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_date_highlights"), icon: "calendar.badge.clock") {
+            if report.dateHighlights.isEmpty {
+                emptySectionText(L.localized("report.pdf_date_highlights_empty"))
+            } else {
+                ForEach(Array(report.dateHighlights.enumerated()), id: \.element.id) { index, highlight in
+                    dateHighlightRow(highlight)
+                    if index < report.dateHighlights.count - 1 {
+                        Divider()
+                    }
+                }
+            }
+        }
+    }
+
+    private func dateHighlightRow(_ highlight: ConsultationReportDateHighlight) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(highlight.dominantMood.emoji)
+                .font(.title2)
+                .frame(width: 30)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(Self.reportDateFormatter.string(from: highlight.date))
+                        .font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 8)
+                    if !highlight.reasons.isEmpty {
+                        Text(highlight.reasons.map(\.displayName).joined(separator: " · "))
+                            .font(.caption2)
+                            .foregroundColor(Color("AccentColor"))
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+
+                Text(String(
+                    format: L.localized("report.pdf_date_detail"),
+                    highlight.dominantMood.displayName,
+                    highlight.recordCount,
+                    highlight.averageIntensity,
+                    highlight.peakIntensity
+                ))
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+                if !highlight.tagNames.isEmpty {
+                    Text(String(
+                        format: L.localized("report.pdf_date_tags"),
+                        highlight.tagNames.joined(separator: " · ")
+                    ))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func questionSection(_ report: ConsultationReportSnapshot) -> some View {
+        reportSection(title: L.localized("report.pdf_questions"), icon: "text.bubble.fill") {
             ForEach(Array(report.questions.enumerated()), id: \.offset) { index, question in
-                HStack(alignment: .top, spacing: 8) {
-                    Text("\(index + 1).")
-                        .font(.caption.bold())
-                        .foregroundColor(Color("AccentColor"))
+                HStack(alignment: .top, spacing: 10) {
+                    Text("\(index + 1)")
+                        .font(.caption.bold().monospacedDigit())
+                        .foregroundColor(.white)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color("AccentColor")))
                     Text(question)
                         .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .padding(18)
-        .background(Color(UIColor.secondarySystemGroupedBackground))
-        .cornerRadius(18)
     }
 
     private func noteSelection(_ report: ConsultationReportSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        reportSection(title: L.localized("report.notes_title"), icon: "note.text") {
             HStack {
-                Text(L.localized("report.notes_title"))
-                    .font(.headline)
-                Spacer()
-                Text(String(format: L.localized("report.notes_selected"), selectedNoteIDs.count))
+                Text(L.localized("report.notes_hint"))
                     .font(.caption)
                     .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text(String(format: L.localized("report.notes_selected"), selectedNoteIDs.count))
+                    .font(.caption.monospacedDigit())
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
             }
-            Text(L.localized("report.notes_hint"))
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
             if report.recordsWithNotes.isEmpty {
-                Text(L.localized("report.notes_empty"))
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                emptySectionText(L.localized("report.notes_empty"))
             } else {
                 ForEach(report.recordsWithNotes.prefix(30)) { record in
                     Toggle(isOn: noteBinding(record.id)) {
@@ -455,7 +767,7 @@ struct ConsultationReportView: View {
                                 Text(record.mood.emoji)
                                 Text(record.mood.displayName)
                                     .font(.subheadline.bold())
-                                Text(record.date, style: .date)
+                                Text(record.date.formatted(date: .abbreviated, time: .shortened))
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
                             }
@@ -473,60 +785,112 @@ struct ConsultationReportView: View {
                 }
             }
         }
+    }
+
+    private var disclaimerSection: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "info.circle.fill")
+                .foregroundColor(.secondary)
+            Text(L.localized("report.pdf_disclaimer"))
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 8)
+    }
+
+    private func reportSection<Content: View>(
+        title: String,
+        icon: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 9) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(Color("AccentColor"))
+                    .frame(width: 24, height: 24)
+                    .background(Color("AccentColor").opacity(0.10))
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Text(title)
+                    .font(.headline)
+            }
+
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .background(Color(UIColor.secondarySystemGroupedBackground))
         .cornerRadius(18)
     }
 
-    private func actionSection(_ report: ConsultationReportSnapshot) -> some View {
-        VStack(spacing: 10) {
-            if let generatedPDF {
-                ShareLink(
-                    item: generatedPDF,
-                    preview: SharePreview(
-                        L.localized("report.share_title"),
-                        image: Image(systemName: "doc.richtext")
-                    )
-                ) {
-                    Label(L.localized("report.share_pdf"), systemImage: "square.and.arrow.up")
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(Color("SuccessColor"))
-                        .cornerRadius(15)
-                }
+    private func barRow(
+        label: String,
+        value: String,
+        ratio: CGFloat,
+        color: Color
+    ) -> some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(label)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(value)
+                    .font(.caption.monospacedDigit())
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
 
-            Button {
-                guard report.meetsMinimumSample else { return }
-                if store.isPro {
-                    generatePDF(report)
-                } else {
-                    showPaywall = true
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color(UIColor.tertiarySystemFill))
+                    Capsule()
+                        .fill(color.opacity(0.82))
+                        .frame(width: max(proxy.size.width * min(max(ratio, 0.03), 1), 3))
                 }
-            } label: {
-                HStack(spacing: 8) {
-                    if isRendering {
-                        ProgressView().tint(.white)
-                    } else {
-                        Image(systemName: "doc.badge.arrow.up")
-                    }
-                    Text(
-                        report.meetsMinimumSample
-                            ? L.localized("report.generate_pdf")
-                            : L.localized("report.wait_for_samples")
-                    )
-                    .font(.headline)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 15)
-                .foregroundColor(.white)
-                .background(report.meetsMinimumSample ? Color("AccentColor") : Color.gray)
-                .cornerRadius(15)
             }
-            .disabled(!report.meetsMinimumSample || isRendering)
+            .frame(height: 7)
         }
+    }
+
+    private func emptySectionText(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func exportSection(_ report: ConsultationReportSnapshot) -> some View {
+        Button {
+            showExportOptions = true
+        } label: {
+            HStack(spacing: 8) {
+                if isExporting {
+                    ProgressView()
+                        .tint(.white)
+                } else {
+                    Image(systemName: "doc.badge.arrow.up")
+                }
+                Text(isExporting ? L.localized("report.export_preparing") : L.localized("report.export_cta"))
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 15)
+            .foregroundColor(.white)
+            .background(Color("AccentColor"))
+            .cornerRadius(15)
+        }
+        .buttonStyle(.plain)
+        .disabled(isExporting || !report.meetsMinimumSample)
+        .accessibilityHint(L.localized("report.export_accessibility_hint"))
     }
 
     private var loadingCard: some View {
@@ -538,28 +902,6 @@ struct ConsultationReportView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
-    }
-
-    private func reportBar(label: String, trailing: String, ratio: Double, color: Color) -> some View {
-        HStack(spacing: 10) {
-            Text(label)
-                .font(.caption)
-                .frame(width: 48, alignment: .leading)
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Color.gray.opacity(0.09))
-                    Capsule()
-                        .fill(color.opacity(0.82))
-                        .frame(width: max(6, proxy.size.width * CGFloat(ratio)))
-                }
-            }
-            .frame(height: 9)
-            Text(trailing)
-                .font(.caption2.bold())
-                .foregroundColor(.secondary)
-                .frame(width: 34, alignment: .trailing)
-        }
     }
 
     private func noteBinding(_ id: UUID) -> Binding<Bool> {
@@ -576,31 +918,177 @@ struct ConsultationReportView: View {
     }
 
     private func loadReport() {
-        generatedPDF = nil
+        pendingExportAction = nil
         selectedNoteIDs = []
+        report = nil
+        sampleStatus = nil
         let range = selectedRange.dateRange(customStart: customStart, customEnd: customEnd)
-        report = service.makeReport(startDate: range.start, endDate: range.end)
+        switch service.makeReport(startDate: range.start, endDate: range.end) {
+        case .ready(let snapshot):
+            report = snapshot
+        case .insufficient(let sample):
+            sampleStatus = sample
+        }
+    }
+
+    private func requestExport(
+        _ action: ReportExportAction,
+        report: ConsultationReportSnapshot
+    ) {
+        guard !isExporting, report.meetsMinimumSample else { return }
+
+        if store.isPro {
+            pendingExportAction = nil
+            Task {
+                await performExport(action, report: report)
+            }
+        } else {
+            pendingExportAction = action
+            showPaywall = true
+        }
+    }
+
+    private func continueExportAfterPaywall() {
+        let action = pendingExportAction
+        pendingExportAction = nil
+
+        guard store.isPro,
+              let action,
+              let report,
+              report.meetsMinimumSample else {
+            return
+        }
+
+        Task {
+            await performExport(action, report: report)
+        }
     }
 
     @MainActor
-    private func generatePDF(_ report: ConsultationReportSnapshot) {
-        guard !isRendering else { return }
-        isRendering = true
-        defer { isRendering = false }
+    private func performExport(
+        _ action: ReportExportAction,
+        report: ConsultationReportSnapshot
+    ) async {
+        guard !isExporting else { return }
+        isExporting = true
+        defer { isExporting = false }
 
         do {
-            generatedPDF = try renderer.render(
+            try await Task.sleep(nanoseconds: 250_000_000)
+            let url = try renderer.render(
                 report: report,
                 selectedNoteIDs: selectedNoteIDs
             )
+            try await Task.sleep(nanoseconds: 150_000_000)
+
+            switch action {
+            case .save:
+                try presentDocumentPicker(for: url)
+            case .share:
+                presentShareSheet(items: [url])
+            case .print:
+                try presentPrintController(for: url)
+            }
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
+    @MainActor
+    private func presentDocumentPicker(for url: URL) throws {
+        guard let presenter = activeTopViewController() else {
+            throw ReportExportError.presentationUnavailable
+        }
+        let picker = UIDocumentPickerViewController(
+            forExporting: [url],
+            asCopy: true
+        )
+        picker.shouldShowFileExtensions = true
+        presenter.present(picker, animated: true)
+    }
+
+    @MainActor
+    private func presentPrintController(for url: URL) throws {
+        guard UIPrintInteractionController.canPrint(url),
+              let presenter = activeTopViewController() else {
+            throw ReportExportError.presentationUnavailable
+        }
+
+        let controller = UIPrintInteractionController.shared
+        controller.printingItem = url
+
+        let didPresent: Bool
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            didPresent = controller.present(
+                from: CGRect(
+                    x: presenter.view.bounds.midX,
+                    y: presenter.view.bounds.midY,
+                    width: 1,
+                    height: 1
+                ),
+                in: presenter.view,
+                animated: true,
+                completionHandler: nil
+            )
+        } else {
+            didPresent = controller.present(animated: true, completionHandler: nil)
+        }
+
+        if !didPresent {
+            throw ReportExportError.presentationUnavailable
+        }
+    }
+
+    @MainActor
+    private func activeTopViewController() -> UIViewController? {
+        guard let scene = UIApplication.shared.connectedScenes
+            .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
+              let window = scene.keyWindow ?? scene.windows.first,
+              var controller = window.rootViewController else {
+            return nil
+        }
+
+        while let presented = controller.presentedViewController {
+            controller = presented
+        }
+        return controller
+    }
+
     private func dateRangeText(_ report: ConsultationReportSnapshot) -> String {
-        let endInclusive = Calendar.current.date(byAdding: .day, value: -1, to: report.endDate) ?? report.endDate
+        let endInclusive = Calendar.current.date(
+            byAdding: .day,
+            value: -1,
+            to: report.endDate
+        ) ?? report.endDate
         return "\(Self.reportDateFormatter.string(from: report.startDate)) – \(Self.reportDateFormatter.string(from: endInclusive))"
+    }
+
+    private func compactDateRange(from startDate: Date, to exclusiveEndDate: Date) -> String {
+        let endInclusive = Calendar.current.date(
+            byAdding: .day,
+            value: -1,
+            to: exclusiveEndDate
+        ) ?? exclusiveEndDate
+        return "\(Self.compactDateFormatter.string(from: startDate))–\(Self.compactDateFormatter.string(from: endInclusive))"
+    }
+
+    private func coverageText(_ report: ConsultationReportSnapshot) -> String {
+        String(
+            format: "%.0f%%",
+            Double(report.activeDays) / Double(max(report.periodDays, 1)) * 100
+        )
+    }
+
+    private func trendChangeText(_ delta: Double) -> String {
+        if abs(delta) < 0.3 {
+            return L.localized("report.pdf_trend_stable")
+        }
+        if delta > 0 {
+            return String(format: L.localized("report.pdf_trend_increase"), abs(delta))
+        }
+        return String(format: L.localized("report.pdf_trend_decrease"), abs(delta))
     }
 }
 

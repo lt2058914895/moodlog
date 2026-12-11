@@ -41,6 +41,17 @@ final class ConsultationReportPDFRenderer {
         report: ConsultationReportSnapshot,
         selectedNoteIDs: Set<UUID>
     ) throws -> URL {
+        let data = try makePDFData(
+            report: report,
+            selectedNoteIDs: selectedNoteIDs
+        )
+        return try writePDF(data)
+    }
+
+    func makePDFData(
+        report: ConsultationReportSnapshot,
+        selectedNoteIDs: Set<UUID>
+    ) throws -> Data {
         guard report.totalRecords > 0 else {
             throw ConsultationReportPDFError.emptyReport
         }
@@ -48,11 +59,11 @@ final class ConsultationReportPDFRenderer {
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [
             kCGPDFContextTitle as String: L.localized("report.title"),
-            kCGPDFContextCreator as String: "MoodLog"
+            kCGPDFContextCreator as String: L.appDisplayName
         ]
 
         let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
-        let data = renderer.pdfData { context in
+        return renderer.pdfData { context in
             let writer = PDFPageWriter(
                 context: context,
                 pageRect: pageRect,
@@ -60,18 +71,28 @@ final class ConsultationReportPDFRenderer {
             )
             drawTitle(report: report, writer: writer)
             drawOverview(report: report, writer: writer)
+            drawStatistics(report: report, writer: writer)
             drawPatterns(report: report, writer: writer)
-            drawDistribution(report: report, writer: writer)
-            drawTriggers(report: report, writer: writer)
+            drawDateHighlights(report: report, writer: writer)
             drawQuestions(report: report, writer: writer)
             drawSelectedNotes(report: report, selectedIDs: selectedNoteIDs, writer: writer)
             drawDisclaimer(writer: writer)
             writer.closePage()
         }
+    }
 
+    private func drawStatistics(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
+        drawTrend(report: report, writer: writer)
+        drawDistribution(report: report, writer: writer)
+        drawTags(report: report, writer: writer)
+        drawDomains(report: report, writer: writer)
+        drawTimePatterns(report: report, writer: writer)
+    }
+
+    func writePDF(_ data: Data) throws -> URL {
         let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMdd"
-        let filename = "MoodLog-Consultation-\(formatter.string(from: Date())).pdf"
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let filename = "MoodLog-EmotionReport-\(formatter.string(from: Date())).pdf"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
 
         do {
@@ -84,22 +105,10 @@ final class ConsultationReportPDFRenderer {
 
     private func drawTitle(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
         writer.draw(
-            "MOODLOG",
+            L.appDisplayName,
             font: .systemFont(ofSize: 11, weight: .bold),
             color: PDFPalette.accent,
-            spacingAfter: 5
-        )
-        writer.draw(
-            L.localized("report.pdf_title"),
-            font: .systemFont(ofSize: 30, weight: .bold),
-            color: PDFPalette.ink,
-            spacingAfter: 10
-        )
-        writer.draw(
-            L.localized("report.pdf_subtitle"),
-            font: .systemFont(ofSize: 13),
-            color: PDFPalette.secondary,
-            spacingAfter: 20
+            spacingAfter: 14
         )
         writer.draw(
             dateRangeText(report),
@@ -141,6 +150,72 @@ final class ConsultationReportPDFRenderer {
         )
     }
 
+    private func drawTrend(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
+        writer.drawSectionTitle(L.localized("report.pdf_trend"))
+        guard report.trend.isAvailable else {
+            writer.draw(
+                String(
+                    format: L.localized("report.pdf_trend_insufficient"),
+                    ConsultationReportTrend.minimumSegmentRecords,
+                    ConsultationReportTrend.minimumSegmentActiveDays
+                ),
+                font: .systemFont(ofSize: 11),
+                color: PDFPalette.secondary,
+                spacingAfter: 14
+            )
+            return
+        }
+
+        let first = report.trend.firstHalf
+        let second = report.trend.secondHalf
+        writer.drawTrendPanels(
+            PDFTrendPanel(
+                label: L.localized("report.pdf_trend_first_half"),
+                dateRange: compactDateRange(from: first.startDate, to: first.endDate),
+                mood: first.dominantMood?.displayName ?? L.localized("report.no_data"),
+                moodColor: (first.dominantMood ?? .neutral).color.uiColor,
+                meta: String(
+                    format: L.localized("report.pdf_trend_meta"),
+                    first.recordCount,
+                    first.activeDays
+                )
+            ),
+            PDFTrendPanel(
+                label: L.localized("report.pdf_trend_second_half"),
+                dateRange: compactDateRange(from: second.startDate, to: second.endDate),
+                mood: second.dominantMood?.displayName ?? L.localized("report.no_data"),
+                moodColor: (second.dominantMood ?? .neutral).color.uiColor,
+                meta: String(
+                    format: L.localized("report.pdf_trend_meta"),
+                    second.recordCount,
+                    second.activeDays
+                )
+            )
+        )
+
+        let delta = second.averageIntensity - first.averageIntensity
+        let changeText: String
+        if abs(delta) < 0.3 {
+            changeText = L.localized("report.pdf_trend_stable")
+        } else if delta > 0 {
+            changeText = String(format: L.localized("report.pdf_trend_increase"), abs(delta))
+        } else {
+            changeText = String(format: L.localized("report.pdf_trend_decrease"), abs(delta))
+        }
+        writer.drawSummaryRows([
+            (
+                L.localized("report.pdf_avg_intensity"),
+                String(format: "%.1f → %.1f", first.averageIntensity, second.averageIntensity)
+            ),
+            (L.localized("report.pdf_trend_change"), changeText),
+            (
+                L.localized("report.pdf_trend_mood"),
+                "\(first.dominantMood?.displayName ?? "-") → \(second.dominantMood?.displayName ?? "-")"
+            )
+        ])
+        writer.spacing(12)
+    }
+
     private func drawPatterns(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
         writer.drawSectionTitle(L.localized("report.pdf_patterns"))
         if report.patterns.isEmpty {
@@ -173,7 +248,7 @@ final class ConsultationReportPDFRenderer {
         writer.spacing(10)
     }
 
-    private func drawTriggers(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
+    private func drawTags(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
         writer.drawSectionTitle(L.localized("report.pdf_tags"))
         let eligibleTags = report.tags.filter { $0.count >= 3 }
         if eligibleTags.isEmpty {
@@ -194,7 +269,46 @@ final class ConsultationReportPDFRenderer {
                 )
             }
         }
+        writer.spacing(4)
+    }
 
+    private func drawDomains(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
+        writer.drawSectionTitle(L.localized("report.pdf_domains"))
+        writer.draw(
+            L.localized("report.pdf_domains_caption"),
+            font: .systemFont(ofSize: 10),
+            color: PDFPalette.secondary,
+            spacingAfter: 8
+        )
+        let eligibleDomains = report.domains.filter { $0.count >= 2 }
+        guard !eligibleDomains.isEmpty else {
+            writer.draw(
+                L.localized("report.pdf_domains_insufficient"),
+                font: .systemFont(ofSize: 11),
+                color: PDFPalette.secondary,
+                spacingAfter: 14
+            )
+            return
+        }
+
+        let maxCount = max(eligibleDomains.first?.count ?? 1, 1)
+        for domain in eligibleDomains.prefix(5) {
+            writer.drawBar(
+                label: domain.displayName,
+                value: String(
+                    format: L.localized("report.pdf_domain_value"),
+                    domain.count,
+                    domain.averageIntensity
+                ),
+                ratio: CGFloat(domain.count) / CGFloat(maxCount),
+                color: domain.dominantMood.color.uiColor,
+                valueWidth: 128
+            )
+        }
+        writer.spacing(10)
+    }
+
+    private func drawTimePatterns(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
         writer.drawSectionTitle(L.localized("report.pdf_time_patterns"))
         if !report.weekdays.isEmpty {
             writer.draw(
@@ -220,6 +334,48 @@ final class ConsultationReportPDFRenderer {
                 spacingAfter: 12
             )
         }
+    }
+
+    private func drawDateHighlights(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
+        writer.reserveDateHighlightGroup(
+            hasTags: report.dateHighlights.map { !$0.tagNames.isEmpty }
+        )
+        writer.drawSectionTitle(L.localized("report.pdf_date_highlights"))
+        guard !report.dateHighlights.isEmpty else {
+            writer.draw(
+                L.localized("report.pdf_date_highlights_empty"),
+                font: .systemFont(ofSize: 11),
+                color: PDFPalette.secondary,
+                spacingAfter: 14
+            )
+            return
+        }
+
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("MMMdEEE")
+        for highlight in report.dateHighlights {
+            let reasons = highlight.reasons.map(\.displayName).joined(separator: " · ")
+            let tags = highlight.tagNames.isEmpty
+                ? nil
+                : String(
+                    format: L.localized("report.pdf_date_tags"),
+                    highlight.tagNames.joined(separator: " · ")
+                )
+            writer.drawDateHighlight(
+                date: formatter.string(from: highlight.date),
+                reasons: reasons,
+                detail: String(
+                    format: L.localized("report.pdf_date_detail"),
+                    highlight.dominantMood.displayName,
+                    highlight.recordCount,
+                    highlight.averageIntensity,
+                    highlight.peakIntensity
+                ),
+                tags: tags,
+                moodColor: highlight.dominantMood.color.uiColor
+            )
+        }
+        writer.spacing(6)
     }
 
     private func drawQuestions(report: ConsultationReportSnapshot, writer: PDFPageWriter) {
@@ -274,6 +430,25 @@ final class ConsultationReportPDFRenderer {
         let endInclusive = Calendar.current.date(byAdding: .day, value: -1, to: report.endDate) ?? report.endDate
         return "\(formatter.string(from: report.startDate)) – \(formatter.string(from: endInclusive))"
     }
+
+    private func compactDateRange(from startDate: Date, to exclusiveEndDate: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        let endInclusive = Calendar.current.date(
+            byAdding: .day,
+            value: -1,
+            to: exclusiveEndDate
+        ) ?? exclusiveEndDate
+        return "\(formatter.string(from: startDate))–\(formatter.string(from: endInclusive))"
+    }
+}
+
+private struct PDFTrendPanel {
+    let label: String
+    let dateRange: String
+    let mood: String
+    let moodColor: UIColor
+    let meta: String
 }
 
 private final class PDFPageWriter {
@@ -445,11 +620,143 @@ private final class PDFPageWriter {
         cursorY += CGFloat(rows) * (cellHeight + gap) + 8
     }
 
-    func drawBar(label: String, value: String, ratio: CGFloat, color: UIColor) {
+    func drawTrendPanels(_ first: PDFTrendPanel, _ second: PDFTrendPanel) {
+        let gap: CGFloat = 10
+        let totalWidth = pageRect.width - margin * 2
+        let cardWidth = (totalWidth - gap) / 2
+        let cardHeight: CGFloat = 98
+        ensureSpace(cardHeight + 10)
+
+        let firstRect = CGRect(
+            x: margin,
+            y: cursorY,
+            width: cardWidth,
+            height: cardHeight
+        )
+        let secondRect = CGRect(
+            x: margin + cardWidth + gap,
+            y: cursorY,
+            width: cardWidth,
+            height: cardHeight
+        )
+        drawTrendPanel(first, in: firstRect)
+        drawTrendPanel(second, in: secondRect)
+        cursorY += cardHeight + 10
+    }
+
+    func drawSummaryRows(_ rows: [(String, String)]) {
+        guard !rows.isEmpty else { return }
+        let rowHeight: CGFloat = 27
+        let cardHeight = CGFloat(rows.count) * rowHeight + 14
+        ensureSpace(cardHeight + 8)
+
+        let rect = CGRect(
+            x: margin,
+            y: cursorY,
+            width: pageRect.width - margin * 2,
+            height: cardHeight
+        )
+        PDFPalette.card.setFill()
+        UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
+
+        let labelWidth: CGFloat = 120
+        for (index, row) in rows.enumerated() {
+            let rowY = rect.minY + 8 + CGFloat(index) * rowHeight
+            drawSingleLine(
+                row.0,
+                in: CGRect(x: rect.minX + 12, y: rowY, width: labelWidth, height: 20),
+                font: .systemFont(ofSize: 9.5, weight: .medium),
+                color: PDFPalette.secondary
+            )
+            drawSingleLine(
+                row.1,
+                in: CGRect(
+                    x: rect.minX + labelWidth + 16,
+                    y: rowY,
+                    width: rect.width - labelWidth - 28,
+                    height: 20
+                ),
+                font: .systemFont(ofSize: 11, weight: .semibold),
+                color: PDFPalette.ink
+            )
+        }
+        cursorY += cardHeight + 8
+    }
+
+    func drawDateHighlight(
+        date: String,
+        reasons: String,
+        detail: String,
+        tags: String?,
+        moodColor: UIColor
+    ) {
+        let cardHeight = Self.dateHighlightCardHeight(hasTags: tags != nil)
+        ensureSpace(cardHeight + 8)
+        let rect = CGRect(
+            x: margin,
+            y: cursorY,
+            width: pageRect.width - margin * 2,
+            height: cardHeight
+        )
+        PDFPalette.card.setFill()
+        UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
+
+        moodColor.withAlphaComponent(0.82).setFill()
+        UIBezierPath(
+            roundedRect: CGRect(
+                x: rect.minX + 10,
+                y: rect.minY + 12,
+                width: 3,
+                height: rect.height - 24
+            ),
+            cornerRadius: 1.5
+        ).fill()
+
+        let contentX = rect.minX + 24
+        let contentWidth = rect.width - 38
+        let title = reasons.isEmpty ? date : "\(date) · \(reasons)"
+        drawSingleLine(
+            title,
+            in: CGRect(x: contentX, y: rect.minY + 10, width: contentWidth, height: 18),
+            font: .systemFont(ofSize: 11.5, weight: .semibold),
+            color: PDFPalette.ink
+        )
+        drawSingleLine(
+            detail,
+            in: CGRect(x: contentX, y: rect.minY + 30, width: contentWidth, height: 18),
+            font: .systemFont(ofSize: 10, weight: .medium),
+            color: PDFPalette.secondary
+        )
+        if let tags {
+            drawSingleLine(
+                tags,
+                in: CGRect(x: contentX, y: rect.minY + 49, width: contentWidth, height: 18),
+                font: .systemFont(ofSize: 9.5),
+                color: PDFPalette.tertiary
+            )
+        }
+        cursorY += cardHeight + 8
+    }
+
+    func reserveDateHighlightGroup(hasTags: [Bool]) {
+        let sectionTitleHeight: CGFloat = 42
+        let closingSpacing: CGFloat = 6
+        let cardsHeight = hasTags.reduce(CGFloat.zero) { height, hasTags in
+            height + Self.dateHighlightCardHeight(hasTags: hasTags) + 8
+        }
+        ensureSpace(sectionTitleHeight + cardsHeight + closingSpacing)
+    }
+
+    func drawBar(
+        label: String,
+        value: String,
+        ratio: CGFloat,
+        color: UIColor,
+        valueWidth: CGFloat = 96
+    ) {
         ensureSpace(32)
         let availableWidth = pageRect.width - margin * 2
         let labelWidth: CGFloat = 118
-        let valueWidth: CGFloat = 96
         let barWidth = max(availableWidth - labelWidth - valueWidth - 20, 20)
 
         (label as NSString).draw(
@@ -509,10 +816,74 @@ private final class PDFPageWriter {
         }
     }
 
+    private func drawTrendPanel(_ panel: PDFTrendPanel, in rect: CGRect) {
+        PDFPalette.card.setFill()
+        UIBezierPath(roundedRect: rect, cornerRadius: 8).fill()
+
+        panel.moodColor.withAlphaComponent(0.82).setFill()
+        UIBezierPath(
+            roundedRect: CGRect(
+                x: rect.minX,
+                y: rect.minY,
+                width: rect.width,
+                height: 4
+            ),
+            cornerRadius: 2
+        ).fill()
+
+        let contentWidth = rect.width - 24
+        drawSingleLine(
+            panel.label,
+            in: CGRect(x: rect.minX + 12, y: rect.minY + 12, width: contentWidth, height: 16),
+            font: .systemFont(ofSize: 10, weight: .semibold),
+            color: PDFPalette.secondary
+        )
+        drawSingleLine(
+            panel.dateRange,
+            in: CGRect(x: rect.minX + 12, y: rect.minY + 28, width: contentWidth, height: 14),
+            font: .systemFont(ofSize: 8.5),
+            color: PDFPalette.tertiary
+        )
+        drawSingleLine(
+            panel.mood,
+            in: CGRect(x: rect.minX + 12, y: rect.minY + 47, width: contentWidth, height: 24),
+            font: .systemFont(ofSize: 16, weight: .bold),
+            color: PDFPalette.ink
+        )
+        drawSingleLine(
+            panel.meta,
+            in: CGRect(x: rect.minX + 12, y: rect.minY + 75, width: contentWidth, height: 14),
+            font: .systemFont(ofSize: 9),
+            color: PDFPalette.secondary
+        )
+    }
+
+    private func drawSingleLine(
+        _ text: String,
+        in rect: CGRect,
+        font: UIFont,
+        color: UIColor
+    ) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        (text as NSString).draw(
+            in: rect,
+            withAttributes: [
+                .font: font,
+                .foregroundColor: color,
+                .paragraphStyle: paragraph
+            ]
+        )
+    }
+
     private func beginPage() {
         context.beginPage()
         pageNumber += 1
         cursorY = margin
+    }
+
+    private static func dateHighlightCardHeight(hasTags: Bool) -> CGFloat {
+        hasTags ? 74 : 58
     }
 
     private func finishPage() {

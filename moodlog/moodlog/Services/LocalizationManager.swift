@@ -9,6 +9,14 @@ import Foundation
 
 /// 本地化辅助类
 enum L {
+    /// 当前语言下的应用展示名称，优先使用 InfoPlist 本地化值。
+    static var appDisplayName: String {
+        let info = Bundle.main.localizedInfoDictionary ?? Bundle.main.infoDictionary
+        return info?["CFBundleDisplayName"] as? String
+            ?? info?["CFBundleName"] as? String
+            ?? localized("app.name")
+    }
+
     /// 获取本地化字符串
     static func localized(_ key: String) -> String {
         return NSLocalizedString(key, comment: "")

@@ -30,27 +30,17 @@ struct ProfileView: View {
     @State private var showLibrary = false
     @State private var exportFormat: ExportFormat?
     @State private var exportToast: String?
-    @State private var libraryToast: String?
     @State private var heroMood: MoodType = .happy
     @State private var libraryRecordCount = 0
     @State private var libraryMoodCounts: [MoodType: Int] = [:]
-
-    private let libraryGoal = 200
-
-    private var libraryProgress: Double {
-        min(max(Double(libraryRecordCount) / Double(libraryGoal), 0), 1)
-    }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 20) {
+                    proSection
                     moodCard
                     emotionLibraryCard
-                    #if DEBUG
-                    debugLibraryEntry
-                    #endif
-                    proSection
                     dataSection
                     supportSection
                     footerView
@@ -75,22 +65,6 @@ struct ProfileView: View {
                         .foregroundColor(Color(UIColor.systemBackground))
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .padding(.top, 8)
-                }
-            }
-            .overlay(alignment: .center) {
-                if let toast = libraryToast {
-                    Text(toast)
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 12)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(Color(UIColor.label).opacity(0.9))
-                        )
-                        .foregroundColor(Color(UIColor.systemBackground))
-                        .transition(.opacity)
-                        .padding(.horizontal, 40)
                 }
             }
             .onChange(of: exportFormat) { fmt in
@@ -282,84 +256,56 @@ struct ProfileView: View {
     // MARK: - 情绪图书馆
 
     private var emotionLibraryCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "books.vertical.fill")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(Color("AccentColor"))
-                        Text(L.localized("profile.library_title"))
-                            .font(.headline)
-                            .foregroundColor(.primary)
-                    }
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L.localized("profile.library_title"))
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
-                    Text(L.localized("profile.library_subtitle"))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                }
+                Text(L.localized("profile.library_subtitle"))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
 
-                Spacer()
-
-                Text(libraryStatusLabel)
-                    .font(.caption2.bold())
-                    .foregroundColor(libraryIsComplete ? Color("SuccessColor") : Color("AccentColor"))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(
-                        Capsule().fill((libraryIsComplete ? Color("SuccessColor") : Color("AccentColor")).opacity(0.12))
-                    )
-            }
-
-            HStack(alignment: .bottom, spacing: 18) {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(libraryRecordCount)")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundColor(.primary)
-                        Text("/ \(libraryGoal)")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.secondary)
-                    }
-
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color("AccentColor"))
-                                .frame(width: max(6, proxy.size.width * libraryProgress))
-                        }
-                    }
-                    .frame(height: 6)
-
-                    Text(libraryGoalHint)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(libraryRecordCount)")
+                        .font(.headline.bold())
+                        .foregroundColor(.primary)
+                        .monospacedDigit()
+                    Text(L.localized("profile.library_total"))
                         .font(.caption2)
                         .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                libraryShelf
             }
+
+            Spacer(minLength: 6)
+
+            libraryShelf
         }
-        .padding(18)
+        .padding(.leading, 16)
+        .padding(.trailing, 36)
+        .padding(.vertical, 10)
+        .frame(height: 104)
         .background(Color(UIColor.secondarySystemGroupedBackground))
-        .cornerRadius(20)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: .black.opacity(0.03), radius: 8, y: 3)
+        .overlay(alignment: .trailing) {
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(Color(UIColor.tertiaryLabel))
+                .padding(.trailing, 16)
+        }
         .overlay(
-            RoundedRectangle(cornerRadius: 20)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(Color("AccentColor").opacity(0.08), lineWidth: 1)
         )
         .contentShape(Rectangle())
         .onTapGesture {
-            if libraryIsComplete {
-                showLibrary = true
-            } else {
-                libraryToast = String(
-                    format: L.localized("profile.library_not_open_hint"),
-                    libraryGoal - libraryRecordCount
-                )
-                clearLibraryToast()
-            }
+            showLibrary = true
         }
         .task { loadLibraryData() }
         .onReceive(NotificationCenter.default.publisher(for: .moodDataDidChange)) { _ in
@@ -367,71 +313,28 @@ struct ProfileView: View {
         }
     }
 
-    private var libraryIsComplete: Bool {
-        libraryRecordCount >= libraryGoal
-    }
-
-    #if DEBUG
-    /// 调试入口：跳过 200 条开馆门槛，直接进入情绪图书馆
-    private var debugLibraryEntry: some View {
-        Button {
-            showLibrary = true
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "hammer")
-                Text(L.localized("debug.library_entry"))
-                Spacer()
-                Image(systemName: "chevron.right")
-            }
-            .font(.footnote.weight(.semibold))
-            .foregroundColor(.secondary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(Color.secondary.opacity(0.3), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-    #endif
-
-    private var libraryStatusLabel: String {
-        L.localized(libraryIsComplete ? "profile.library_status_complete" : "profile.library_status_building")
-    }
-
-    private var libraryGoalHint: String {
-        if libraryIsComplete {
-            return L.localized("profile.library_goal_complete")
-        }
-        return String(
-            format: L.localized("profile.library_goal_building"),
-            libraryGoal,
-            libraryGoal - libraryRecordCount
-        )
-    }
-
     private var libraryShelf: some View {
         let maximumCount = libraryMoodCounts.values.max() ?? 0
 
-        return VStack(spacing: 6) {
-            HStack(alignment: .bottom, spacing: 4) {
+        return VStack(spacing: 4) {
+            HStack(alignment: .bottom, spacing: 3) {
                 ForEach(MoodType.allCases, id: \.self) { mood in
                     let count = libraryMoodCounts[mood] ?? 0
                     let height: CGFloat = count == 0
-                        ? 26
-                        : 32 + CGFloat(count) / CGFloat(max(maximumCount, 1)) * 22
+                        ? 20
+                        : 25 + CGFloat(count) / CGFloat(max(maximumCount, 1)) * 17
 
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(count > 0 ? mood.color.opacity(0.88) : Color(UIColor.systemGray5))
-                        .frame(width: 9, height: height)
+                        .frame(width: 8, height: height)
                 }
             }
 
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                 .fill(Color("AccentColor").opacity(0.18))
-                .frame(height: 4)
+                .frame(height: 3)
         }
+        .accessibilityHidden(true)
     }
 
     private func loadLibraryData() {
@@ -599,10 +502,6 @@ struct ProfileView: View {
 
     private func clearToast() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { exportToast = nil }
-    }
-
-    private func clearLibraryToast() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libraryToast = nil }
     }
 }
 
