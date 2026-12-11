@@ -99,12 +99,19 @@ struct CustomTagCreationView: View {
                 createTag()
             }
         } message: {
-            Text(L.localized("custom_tag.confirm_create_message_prefix") + "「\(selectedEmoji) \(tagName.trimmingCharacters(in: .whitespacesAndNewlines))」" + L.localized("custom_tag.confirm_create_message_suffix"))
+            Text(String(
+                format: L.localized("custom_tag.confirm_create_message"),
+                "\(selectedEmoji) \(tagName.trimmingCharacters(in: .whitespacesAndNewlines))"
+            ))
         }
         .alert("", isPresented: $showExistsAlert) {
             Button(L.localized("custom_tag.got_it"), role: .cancel) {}
         } message: {
-            Text("「\(selectedEmoji) \(tagName.trimmingCharacters(in: .whitespacesAndNewlines))」" + L.localized("custom_tag.name_exists_in_category") + "「\(existingCategoryName)」")
+            Text(String(
+                format: L.localized("custom_tag.name_exists_message"),
+                "\(selectedEmoji) \(tagName.trimmingCharacters(in: .whitespacesAndNewlines))",
+                existingCategoryName
+            ))
         }
     }
 

@@ -1,0 +1,9 @@
+/*
+  InfoPlist.strings (Japanese)
+  MoodLog
+*/
+
+"CFBundleDisplayName" = "ムードキャット";
+"CFBundleName" = "ムードキャット";
+
+"NSPhotoLibraryAddUsageDescription" = "気分カードを写真に保存するには、ムードキャットに写真へのアクセス許可が必要です。";

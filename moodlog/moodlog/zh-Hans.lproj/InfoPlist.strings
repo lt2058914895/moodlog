@@ -1,0 +1,9 @@
+/*
+  InfoPlist.strings (Simplified Chinese)
+  MoodLog
+*/
+
+"CFBundleDisplayName" = "情绪猫";
+"CFBundleName" = "情绪猫";
+
+"NSPhotoLibraryAddUsageDescription" = "情绪猫需要访问照片，才能将你的情绪卡片保存到相册。";

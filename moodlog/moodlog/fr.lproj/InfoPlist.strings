@@ -1,0 +1,9 @@
+/*
+  InfoPlist.strings (French)
+  MoodLog
+*/
+
+"CFBundleDisplayName" = "Mood Cat";
+"CFBundleName" = "Mood Cat";
+
+"NSPhotoLibraryAddUsageDescription" = "Mood Cat a besoin d’accéder à vos photos pour y enregistrer vos cartes d’humeur.";

@@ -76,6 +76,8 @@
 		C22D1EAF2FED4E1F001B6443 /* Launch Screen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = "Launch Screen.storyboard"; sourceTree = "<group>"; };
 		C2C65F322FEE4B2F006AD954 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		C2C65F342FEE4B31006AD954 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C2C65F352FEE4B31006AD954 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C2C65F362FEE4B31006AD954 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
 		DD0000022FED4D95001B6443 /* CustomTagCreationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomTagCreationView.swift; sourceTree = "<group>"; };
 		EE0000012FED4D95001B6443 /* MoodRecordsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodRecordsView.swift; sourceTree = "<group>"; };
 		FF0000022FED4D95001B6443 /* MoodSelectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodSelectorView.swift; sourceTree = "<group>"; };
@@ -91,6 +93,9 @@
 		II0000012FEE1B500001B6443 /* MoodLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodLibraryView.swift; sourceTree = "<group>"; };
 		II0000032FEE1B500001B6443 /* MoodBookDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodBookDetailView.swift; sourceTree = "<group>"; };
 		JJ0000032FEE1B500001B6443 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		JJ0000042FEE1B500001B6443 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		JJ0000052FEE1B500001B6443 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		JJ0000062FEE1B500001B6443 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		KK0000022FEF000000000002 /* ProEntitlementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProEntitlementStore.swift; sourceTree = "<group>"; };
 		KK0000042FEF000000000004 /* ConsultationReportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationReportService.swift; sourceTree = "<group>"; };
 		KK0000062FEF000000000006 /* ConsultationReportPDFRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationReportPDFRenderer.swift; sourceTree = "<group>"; };
@@ -321,6 +326,8 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				fr,
+				ja,
 				Base,
 				"zh-Hans",
 			);
@@ -402,6 +409,8 @@
 			children = (
 				C2C65F322FEE4B2F006AD954 /* zh-Hans */,
 				C2C65F342FEE4B31006AD954 /* en */,
+				C2C65F352FEE4B31006AD954 /* fr */,
+				C2C65F362FEE4B31006AD954 /* ja */,
 			);
 			name = Localizable.strings;
 			sourceTree = "<group>";
@@ -410,6 +419,9 @@
 			isa = PBXVariantGroup;
 			children = (
 				JJ0000032FEE1B500001B6443 /* en */,
+				JJ0000042FEE1B500001B6443 /* zh-Hans */,
+				JJ0000052FEE1B500001B6443 /* fr */,
+				JJ0000062FEE1B500001B6443 /* ja */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";

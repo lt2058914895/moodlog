@@ -64,7 +64,10 @@ struct TagSelectorView: View {
             }
             Button(L.localized("checkin.cancel"), role: .cancel) {}
         } message: { tag in
-            Text(String(format: L.localized("custom_tag.delete_confirm"), tag.name ?? ""))
+            Text(String(
+                format: L.localized("custom_tag.delete_confirm"),
+                "\(tag.emoji ?? "📋") \(tag.name ?? "")"
+            ))
         }
     }
 

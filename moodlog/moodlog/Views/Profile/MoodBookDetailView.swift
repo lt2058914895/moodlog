@@ -301,7 +301,7 @@ struct MoodBookDetailView: View {
                     .font(.system(.footnote, design: .serif).weight(.semibold))
                     .foregroundColor(Color(hex: "41301C"))
 
-                Text("PAGE \(String(format: "%02d", index + 1))")
+                Text(String(format: L.localized("profile.library_page_number"), index + 1))
                     .font(.system(size: 9, weight: .semibold))
                     .tracking(1.8)
                     .foregroundColor(Color(hex: "A5834E").opacity(0.7))

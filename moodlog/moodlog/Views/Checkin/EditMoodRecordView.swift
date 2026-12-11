@@ -220,7 +220,10 @@ struct EditMoodRecordView: View {
             }
             Button(L.localized("checkin.cancel"), role: .cancel) {}
         } message: { tag in
-            Text(L.localized("custom_tag.delete_confirm_prefix") + "「\(tag.emoji ?? "📋") \(tag.name ?? "")」" + L.localized("custom_tag.delete_confirm_suffix"))
+            Text(String(
+                format: L.localized("custom_tag.delete_confirm"),
+                "\(tag.emoji ?? "📋") \(tag.name ?? "")"
+            ))
         }
     }
 
