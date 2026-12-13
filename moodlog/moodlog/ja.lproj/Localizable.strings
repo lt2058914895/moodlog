@@ -155,7 +155,7 @@
 "share.hero_title" = "最近は「%@」の気分が多いようです";
 "share.hero_spread_two" = "気分は「%@」と「%@」の間で揺れています";
 "share.records" = "記録";
-"share.tagline" = "ムードキャット · あらゆる感情を記録";
+"share.tagline" = "Mood Cat · あらゆる感情を記録";
 "share.nav_title" = "気分カード";
 "share.close" = "閉じる";
 "share.save_album" = "写真に保存";
@@ -214,7 +214,7 @@
 "feedback.contact_title" = "連絡先メール";
 "feedback.copy_email" = "メールをコピー";
 "feedback.copied" = "メールをコピーしました";
-"profile.share_app_text" = "気分を記録して自己理解を深めるアプリ「ムードキャット」をチェックしてみてください：%@";
+"profile.share_app_text" = "気分を記録して自己理解を深めるアプリ「Mood Cat」をチェックしてみてください：%@";
 
 // MARK: - Activity Tags (Preset)
 "tag.preset.passionateLove" = "情熱的な恋愛";
@@ -284,7 +284,7 @@
 "tag.preset.weather" = "天気・季節";
 
 // MARK: - App Name
-"app.name" = "ムードキャット";
+"app.name" = "Mood Cat";
 
 // MARK: - MoodLog Pro
 "pro.product_name" = "%@ Pro";
@@ -309,12 +309,12 @@
 "pro.restore_none" = "このApple IDで復元できるProの購入は見つかりませんでした。";
 "pro.restore_failed" = "購入を復元できませんでした：%@";
 "pro.transaction_unverified" = "取引を確認できませんでした。アプリを開き直して、もう一度お試しください。";
-"pro.owned_title" = "ムードキャット Proが利用可能になりました";
+"pro.owned_title" = "Mood Cat Proが利用可能になりました";
 "pro.owned_subtitle" = "気分レポートをPDFで保存・共有・印刷できるようになりました。";
-"profile.pro_title" = "ムードキャット Pro";
+"profile.pro_title" = "Mood Cat Pro";
 "profile.pro_locked" = "未購入";
 "profile.pro_unlocked" = "利用可能";
-"profile.pro_open_hint" = "ムードキャット Proを開く";
+"profile.pro_open_hint" = "Mood Cat Proを開く";
 "profile.report" = "気分レポート";
 "profile.report_subtitle" = "記録が十分にたまると、気分の傾向と振り返りのヒントを確認できます";
 

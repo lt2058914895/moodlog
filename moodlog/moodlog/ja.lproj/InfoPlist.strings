@@ -3,7 +3,7 @@
   MoodLog
 */
 
-"CFBundleDisplayName" = "ムードキャット";
-"CFBundleName" = "ムードキャット";
+"CFBundleDisplayName" = "Mood Cat";
+"CFBundleName" = "Mood Cat";
 
-"NSPhotoLibraryAddUsageDescription" = "気分カードを写真に保存するには、ムードキャットに写真へのアクセス許可が必要です。";
+"NSPhotoLibraryAddUsageDescription" = "気分カードを写真に保存するには、Mood Catに写真へのアクセス許可が必要です。";
