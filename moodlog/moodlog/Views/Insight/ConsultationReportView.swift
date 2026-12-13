@@ -46,6 +46,76 @@ private enum ReportExportError: LocalizedError {
     }
 }
 
+private struct ReportExportOptionsSheet: View {
+    let onSelect: (ReportExportAction) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(L.localized("report.export_title"))
+                .font(.title3.bold())
+                .frame(maxWidth: .infinity, alignment: .center)
+
+            VStack(spacing: 0) {
+                ForEach(ReportExportAction.allCases) { action in
+                    Button {
+                        onSelect(action)
+                    } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: action.iconName)
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundColor(Color("AccentColor"))
+                                .frame(width: 38, height: 38)
+                                .background(Color("AccentColor").opacity(0.11))
+                                .clipShape(Circle())
+
+                            Text(action.title)
+                                .font(.body.weight(.semibold))
+                                .foregroundColor(.primary)
+
+                            Spacer(minLength: 8)
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if action != ReportExportAction.allCases.last {
+                        Divider()
+                            .padding(.leading, 68)
+                    }
+                }
+            }
+            .background(Color(UIColor.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+            Button {
+                dismiss()
+            } label: {
+                Text(L.localized("report.export_cancel"))
+                    .font(.body.weight(.semibold))
+                    .foregroundColor(Color("AccentColor"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Color(UIColor.secondarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(UIColor.systemGroupedBackground))
+    }
+}
+
 @MainActor
 private final class ReportDocumentPickerDelegate: NSObject, UIDocumentPickerDelegate {
     private let fileURL: URL
@@ -130,6 +200,7 @@ struct ConsultationReportView: View {
     @State private var selectedNoteIDs: Set<UUID> = []
     @State private var showExportOptions = false
     @State private var showPaywall = false
+    @State private var pendingSheetExportAction: ReportExportAction?
     @State private var pendingExportAction: ReportExportAction?
     @State private var isExporting = false
     @State private var errorTitle = L.localized("report.export_error_title")
@@ -205,21 +276,16 @@ struct ConsultationReportView: View {
         .task(id: reportLoadKey) {
             await loadReport()
         }
-        .confirmationDialog(
-            L.localized("report.export_title"),
+        .sheet(
             isPresented: $showExportOptions,
-            titleVisibility: .visible
+            onDismiss: handleExportOptionsDismissal
         ) {
-            if let report {
-                ForEach(ReportExportAction.allCases) { action in
-                    Button {
-                        requestExport(action, report: report)
-                    } label: {
-                        Label(action.title, systemImage: action.iconName)
-                    }
-                }
+            ReportExportOptionsSheet { action in
+                pendingSheetExportAction = action
+                showExportOptions = false
             }
-            Button(L.localized("report.export_cancel"), role: .cancel) {}
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showPaywall, onDismiss: continueExportAfterPaywall) {
             ProPaywallView(store: store)
@@ -1036,6 +1102,19 @@ struct ConsultationReportView: View {
             pendingExportAction = action
             showPaywall = true
         }
+    }
+
+    private func handleExportOptionsDismissal() {
+        let action = pendingSheetExportAction
+        pendingSheetExportAction = nil
+
+        guard let action,
+              let report,
+              report.meetsMinimumSample else {
+            return
+        }
+
+        requestExport(action, report: report)
     }
 
     private func continueExportAfterPaywall() {
