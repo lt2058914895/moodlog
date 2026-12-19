@@ -414,3 +414,23 @@
 "report.export_accessibility_hint" = "この気分レポートを保存、共有、または印刷します";
 "report.pdf_disclaimer" = "このレポートは自己理解のためのものであり、医学的な助言・診断・心理療法ではありません。";
 "report.pdf_footer" = "%@ · 端末内で作成 · 自己理解のためのみ";
+
+// MARK: - クイック記録ウィジェット
+"widget.quick_checkin.title" = "Mood Cat · 気分を記録";
+"widget.quick_checkin.description" = "今の気分を選んで、アプリで記録を完了します。";
+"widget.quick_checkin.heading" = "今、どんな気分ですか？";
+"widget.quick_checkin.subheading" = "気分をタップして記録を始める";
+"widget.quick_checkin.small_title" = "この瞬間を記録";
+"widget.quick_checkin.small_subtitle" = "タップして記録を始める";
+"widget.quick_checkin.small_accessibility" = "Mood Catを開いて記録を始める";
+"widget.quick_checkin.accessibility" = "%@を選択して記録を始める";
+
+// MARK: - 記録概要ウィジェット
+"widget.record_summary.title" = "Mood Cat · 記録概要";
+"widget.record_summary.description" = "合計記録数と前回の記録からの日数を確認します。";
+"widget.record_summary.total" = "合計";
+"widget.record_summary.recent" = "最近の記録";
+"widget.record_summary.today" = "今日";
+"widget.record_summary.yesterday" = "昨日";
+"widget.record_summary.days_ago" = "%1$d日前";
+"widget.record_summary.empty" = "まだありません";

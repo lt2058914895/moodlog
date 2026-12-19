@@ -49,7 +49,47 @@
 		KK0000052FEF000000000005 /* ConsultationReportPDFRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = KK0000062FEF000000000006 /* ConsultationReportPDFRenderer.swift */; };
 		LL0000012FEF000000000001 /* ConsultationReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = LL0000022FEF000000000002 /* ConsultationReportView.swift */; };
 		MM0000012FEF000000000001 /* ProPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = MM0000022FEF000000000002 /* ProPaywallView.swift */; };
+		D4000000000000000000010B /* MoodLogWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4000000000000000000010A /* MoodLogWidgetBundle.swift */; };
+		D4000000000000000000010D /* QuickCheckinWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4000000000000000000010C /* QuickCheckinWidget.swift */; };
+		D40000000000000000000110 /* MoodModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000022FED4D95001B6443 /* MoodModels.swift */; };
+		D40000000000000000000111 /* LocalizationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000142FED4D95001B6443 /* LocalizationManager.swift */; };
+		D40000000000000000000113 /* MoodDeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000112 /* MoodDeepLink.swift */; };
+		D40000000000000000000114 /* MoodDeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000112 /* MoodDeepLink.swift */; };
+		D40000000000000000000115 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C2C65F332FEE4B2F006AD954 /* Localizable.strings */; };
+		D4000000000000000000011D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = JJ0000022FEE1B500001B6443 /* InfoPlist.strings */; };
+		D4000000000000000000011F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D4000000000000000000011E /* Assets.xcassets */; };
+		D40000000000000000000117 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000116 /* AppRouter.swift */; };
+		D40000000000000000000118 /* moodlogWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = D40000000000000000000102 /* moodlogWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D40000000000000000000202 /* MoodWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000201 /* MoodWidgetSnapshot.swift */; };
+		D40000000000000000000203 /* MoodWidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000201 /* MoodWidgetSnapshot.swift */; };
+		D40000000000000000000205 /* MoodWidgetRefreshService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000204 /* MoodWidgetRefreshService.swift */; };
+		D40000000000000000000207 /* MoodWidgetStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000206 /* MoodWidgetStyle.swift */; };
+		D40000000000000000000209 /* RecordSummaryWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40000000000000000000208 /* RecordSummaryWidget.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D4000000000000000000011B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C22D1E912FED4D95001B6443 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D40000000000000000000101;
+			remoteInfo = moodlogWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D40000000000000000000119 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D40000000000000000000118 /* moodlogWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AA0000022FED4D95001B6443 /* MoodModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodModels.swift; sourceTree = "<group>"; };
@@ -102,10 +142,31 @@
 		LL0000022FEF000000000002 /* ConsultationReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationReportView.swift; sourceTree = "<group>"; };
 		MM0000022FEF000000000002 /* ProPaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProPaywallView.swift; sourceTree = "<group>"; };
 		NN0000022FEF000000000002 /* Configuration.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Configuration.storekit; sourceTree = "<group>"; };
+		D40000000000000000000102 /* moodlogWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = moodlogWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D4000000000000000000010A /* MoodLogWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodLogWidgetBundle.swift; sourceTree = "<group>"; };
+		D4000000000000000000010C /* QuickCheckinWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickCheckinWidget.swift; sourceTree = "<group>"; };
+		D4000000000000000000010E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D4000000000000000000010F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D40000000000000000000112 /* MoodDeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodDeepLink.swift; sourceTree = "<group>"; };
+		D40000000000000000000116 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
+		D4000000000000000000011E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D40000000000000000000201 /* MoodWidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodWidgetSnapshot.swift; sourceTree = "<group>"; };
+		D40000000000000000000204 /* MoodWidgetRefreshService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodWidgetRefreshService.swift; sourceTree = "<group>"; };
+		D40000000000000000000206 /* MoodWidgetStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodWidgetStyle.swift; sourceTree = "<group>"; };
+		D40000000000000000000208 /* RecordSummaryWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordSummaryWidget.swift; sourceTree = "<group>"; };
+		D4000000000000000000020A /* moodlog.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = moodlog.entitlements; sourceTree = "<group>"; };
+		D4000000000000000000020B /* moodlogWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = moodlogWidget.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		C22D1E962FED4D95001B6443 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D40000000000000000000104 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -136,6 +197,8 @@
 				KK0000022FEF000000000002 /* ProEntitlementStore.swift */,
 				KK0000042FEF000000000004 /* ConsultationReportService.swift */,
 				KK0000062FEF000000000006 /* ConsultationReportPDFRenderer.swift */,
+				D40000000000000000000116 /* AppRouter.swift */,
+				D40000000000000000000204 /* MoodWidgetRefreshService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -209,6 +272,7 @@
 			isa = PBXGroup;
 			children = (
 				C22D1E9B2FED4D95001B6443 /* moodlog */,
+				D40000000000000000000109 /* moodlogWidget */,
 				NN0000022FEF000000000002 /* Configuration.storekit */,
 				C22D1E9A2FED4D95001B6443 /* Products */,
 			);
@@ -218,6 +282,7 @@
 			isa = PBXGroup;
 			children = (
 				C22D1E992FED4D95001B6443 /* moodlog.app */,
+				D40000000000000000000102 /* moodlogWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -227,10 +292,13 @@
 			children = (
 				C22D1E9C2FED4D95001B6443 /* moodlogApp.swift */,
 				C22D1EA52FED4D98001B6443 /* Persistence.swift */,
+				D4000000000000000000010F /* Info.plist */,
+				D4000000000000000000020A /* moodlog.entitlements */,
 				AA1000012FED4D95001B6443 /* Models */,
 				AA1000022FED4D95001B6443 /* Services */,
 				AA1000032FED4D95001B6443 /* ViewModels */,
 				AA1000082FED4D95001B6443 /* Views */,
+				D4000000000000000000011C /* Shared */,
 				C22D1EA02FED4D98001B6443 /* Assets.xcassets */,
 				C22D1EA72FED4D98001B6443 /* moodlog.xcdatamodeld */,
 				C22D1EA22FED4D98001B6443 /* Preview Content */,
@@ -285,6 +353,29 @@
 			path = Profile;
 			sourceTree = "<group>";
 		};
+		D40000000000000000000109 /* moodlogWidget */ = {
+			isa = PBXGroup;
+			children = (
+				D4000000000000000000010A /* MoodLogWidgetBundle.swift */,
+				D4000000000000000000010C /* QuickCheckinWidget.swift */,
+				D4000000000000000000011E /* Assets.xcassets */,
+				D4000000000000000000010E /* Info.plist */,
+				D40000000000000000000206 /* MoodWidgetStyle.swift */,
+				D40000000000000000000208 /* RecordSummaryWidget.swift */,
+				D4000000000000000000020B /* moodlogWidget.entitlements */,
+			);
+			path = moodlogWidget;
+			sourceTree = "<group>";
+		};
+		D4000000000000000000011C /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				D40000000000000000000112 /* MoodDeepLink.swift */,
+				D40000000000000000000201 /* MoodWidgetSnapshot.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -295,15 +386,34 @@
 				C22D1E952FED4D95001B6443 /* Sources */,
 				C22D1E962FED4D95001B6443 /* Frameworks */,
 				C22D1E972FED4D95001B6443 /* Resources */,
+				D40000000000000000000119 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D4000000000000000000011A /* PBXTargetDependency */,
 			);
 			name = moodlog;
 			productName = moodlog;
 			productReference = C22D1E992FED4D95001B6443 /* moodlog.app */;
 			productType = "com.apple.product-type.application";
+		};
+		D40000000000000000000101 /* moodlogWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D40000000000000000000106 /* Build configuration list for PBXNativeTarget "moodlogWidget" */;
+			buildPhases = (
+				D40000000000000000000103 /* Sources */,
+				D40000000000000000000104 /* Frameworks */,
+				D40000000000000000000105 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = moodlogWidget;
+			productName = moodlogWidget;
+			productReference = D40000000000000000000102 /* moodlogWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -316,6 +426,9 @@
 				LastUpgradeCheck = 1520;
 				TargetAttributes = {
 					C22D1E982FED4D95001B6443 = {
+						CreatedOnToolsVersion = 15.2;
+					};
+					D40000000000000000000101 = {
 						CreatedOnToolsVersion = 15.2;
 					};
 				};
@@ -337,6 +450,7 @@
 			projectRoot = "";
 			targets = (
 				C22D1E982FED4D95001B6443 /* moodlog */,
+				D40000000000000000000101 /* moodlogWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -351,6 +465,16 @@
 				JJ0000012FEE1B500001B6443 /* InfoPlist.strings in Resources */,
 				C22D1EA42FED4D98001B6443 /* Preview Assets.xcassets in Resources */,
 				C22D1EA12FED4D98001B6443 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D40000000000000000000105 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D40000000000000000000115 /* Localizable.strings in Resources */,
+				D4000000000000000000011D /* InfoPlist.strings in Resources */,
+				D4000000000000000000011F /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -398,10 +522,37 @@
 				KK0000052FEF000000000005 /* ConsultationReportPDFRenderer.swift in Sources */,
 				LL0000012FEF000000000001 /* ConsultationReportView.swift in Sources */,
 				MM0000012FEF000000000001 /* ProPaywallView.swift in Sources */,
+				D40000000000000000000113 /* MoodDeepLink.swift in Sources */,
+				D40000000000000000000117 /* AppRouter.swift in Sources */,
+				D40000000000000000000202 /* MoodWidgetSnapshot.swift in Sources */,
+				D40000000000000000000205 /* MoodWidgetRefreshService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D40000000000000000000103 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4000000000000000000010B /* MoodLogWidgetBundle.swift in Sources */,
+				D4000000000000000000010D /* QuickCheckinWidget.swift in Sources */,
+				D40000000000000000000110 /* MoodModels.swift in Sources */,
+				D40000000000000000000111 /* LocalizationManager.swift in Sources */,
+				D40000000000000000000114 /* MoodDeepLink.swift in Sources */,
+				D40000000000000000000203 /* MoodWidgetSnapshot.swift in Sources */,
+				D40000000000000000000207 /* MoodWidgetStyle.swift in Sources */,
+				D40000000000000000000209 /* RecordSummaryWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D4000000000000000000011A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D40000000000000000000101 /* moodlogWidget */;
+			targetProxy = D4000000000000000000011B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		C2C65F332FEE4B2F006AD954 /* Localizable.strings */ = {
@@ -553,22 +704,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = moodlog/moodlog.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 33;
 				DEVELOPMENT_ASSET_PATHS = "\"moodlog/Preview Content\"";
 				DEVELOPMENT_TEAM = CV7ZT772HQ;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Mood Cat";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "保存情绪卡片需要添加内容到您的相册";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UILaunchStoryboardName = "Launch Screen.storyboard";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = moodlog/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -588,22 +732,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = moodlog/moodlog.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 33;
 				DEVELOPMENT_ASSET_PATHS = "\"moodlog/Preview Content\"";
 				DEVELOPMENT_TEAM = CV7ZT772HQ;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Mood Cat";
-				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "保存情绪卡片需要添加内容到您的相册";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UILaunchStoryboardName = "Launch Screen.storyboard";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = moodlog/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -612,6 +749,58 @@
 				MARKETING_VERSION = 1.7;
 				PRODUCT_BUNDLE_IDENTIFIER = lt.moodlog;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		D40000000000000000000107 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = moodlogWidget/moodlogWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 33;
+				DEVELOPMENT_TEAM = CV7ZT772HQ;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = moodlogWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.7;
+				PRODUCT_BUNDLE_IDENTIFIER = lt.moodlog.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D40000000000000000000108 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = moodlogWidget/moodlogWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 33;
+				DEVELOPMENT_TEAM = CV7ZT772HQ;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = moodlogWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.7;
+				PRODUCT_BUNDLE_IDENTIFIER = lt.moodlog.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -635,6 +824,15 @@
 			buildConfigurations = (
 				C22D1EAD2FED4D98001B6443 /* Debug */,
 				C22D1EAE2FED4D98001B6443 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D40000000000000000000106 /* Build configuration list for PBXNativeTarget "moodlogWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D40000000000000000000107 /* Debug */,
+				D40000000000000000000108 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

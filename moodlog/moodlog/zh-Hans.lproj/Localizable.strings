@@ -414,3 +414,23 @@
 "report.export_accessibility_hint" = "选择保存、分享或打印这份情绪报告";
 "report.pdf_disclaimer" = "本报告仅用于自我觉察，不构成医疗诊断、治疗建议或心理治疗服务。";
 "report.pdf_footer" = "%@ · 本机生成 · 仅供自我觉察，不构成医疗建议";
+
+// MARK: - 心情记录小组件
+"widget.quick_checkin.title" = "情绪猫 · 记录心情";
+"widget.quick_checkin.description" = "选一个此刻的心情，进入 App 完成记录。";
+"widget.quick_checkin.heading" = "此刻是什么心情？";
+"widget.quick_checkin.subheading" = "轻点一种情绪，开始记录";
+"widget.quick_checkin.small_title" = "记录此刻";
+"widget.quick_checkin.small_subtitle" = "点一下开始记录";
+"widget.quick_checkin.small_accessibility" = "打开情绪猫开始记录";
+"widget.quick_checkin.accessibility" = "选择%@，开始记录";
+
+// MARK: - 记录概览小组件
+"widget.record_summary.title" = "情绪猫 · 记录概览";
+"widget.record_summary.description" = "查看总记录数和最近一次记录的日期。";
+"widget.record_summary.total" = "总记录数";
+"widget.record_summary.recent" = "最近记录";
+"widget.record_summary.today" = "今天";
+"widget.record_summary.yesterday" = "昨天";
+"widget.record_summary.days_ago" = "%1$d 天前";
+"widget.record_summary.empty" = "还没有记录";

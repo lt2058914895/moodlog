@@ -11,7 +11,12 @@ import SwiftUI
 struct MoodCheckinView: View {
     @StateObject private var viewModel = MoodCheckinViewModel()
     @StateObject private var dataManager = MoodDataManager.shared
+    @ObservedObject private var router: AppRouter
     @FocusState private var isNoteFocused: Bool
+
+    init(router: AppRouter = AppRouter()) {
+        _router = ObservedObject(wrappedValue: router)
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -68,6 +73,12 @@ struct MoodCheckinView: View {
         .onReceive(NotificationCenter.default.publisher(for: .moodDataDidChange)) { _ in
             viewModel.refreshStats()
         }
+        .onAppear {
+            applyPendingQuickCheckinIfNeeded()
+        }
+        .onChange(of: router.quickCheckinRequest) { _ in
+            applyPendingQuickCheckinIfNeeded()
+        }
         .overlay {
             if viewModel.showSuccessAnimation {
                 SuccessOverlayView {
@@ -82,6 +93,14 @@ struct MoodCheckinView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+    }
+
+    private func applyPendingQuickCheckinIfNeeded() {
+        guard let request = router.quickCheckinRequest else { return }
+        if let mood = request.mood {
+            viewModel.selectMoodType(mood)
+        }
+        router.consume(request)
     }
 
     // MARK: - 标题区域

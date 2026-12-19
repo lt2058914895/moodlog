@@ -414,3 +414,23 @@
 "report.export_accessibility_hint" = "Choose to save, share, or print this Emotion Report";
 "report.pdf_disclaimer" = "This report is for self-reflection only. It is not medical advice, diagnosis, or psychotherapy.";
 "report.pdf_footer" = "%@ · Generated on device · For self-reflection only";
+
+// MARK: - Quick Check-in Widget
+"widget.quick_checkin.title" = "Mood Cat · Mood Log";
+"widget.quick_checkin.description" = "Pick how you feel right now and finish logging in the app.";
+"widget.quick_checkin.heading" = "How are you feeling right now?";
+"widget.quick_checkin.subheading" = "Tap a mood to start logging";
+"widget.quick_checkin.small_title" = "Log this moment";
+"widget.quick_checkin.small_subtitle" = "Tap to start logging";
+"widget.quick_checkin.small_accessibility" = "Open Mood Cat and start logging";
+"widget.quick_checkin.accessibility" = "Select %@ and start logging";
+
+// MARK: - Record Summary Widget
+"widget.record_summary.title" = "Mood Cat · Record Summary";
+"widget.record_summary.description" = "See your total records and how long ago you last logged.";
+"widget.record_summary.total" = "Total";
+"widget.record_summary.recent" = "Recent";
+"widget.record_summary.today" = "Today";
+"widget.record_summary.yesterday" = "Yesterday";
+"widget.record_summary.days_ago" = "%1$d days ago";
+"widget.record_summary.empty" = "No records yet";

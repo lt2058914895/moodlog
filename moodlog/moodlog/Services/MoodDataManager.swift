@@ -56,6 +56,8 @@ protocol MoodDataManaging: ObservableObject {
     func fetchRecordCount(for date: Date) -> Int
     /// 最近一条记录时间（fetchLimit=1）
     func fetchLatestRecordDate() -> Date?
+    /// 最近一条记录时间与情绪类型（fetchLimit=1）
+    func fetchLatestRecordInfo() -> LatestMoodRecordInfo?
 
     // MoodRecord Async CRUD（异步，不阻塞主线程）
     func createMoodRecordAsync(moodType: MoodType, intensity: Int, tagNames: [String], note: String?) async throws -> MoodRecord
@@ -123,6 +125,7 @@ class MoodDataManager: MoodDataManaging {
     func fetchRecordCount() -> Int { recordRepository.fetchRecordCount() }
     func fetchRecordCount(for date: Date) -> Int { recordRepository.fetchRecordCount(for: date) }
     func fetchLatestRecordDate() -> Date? { recordRepository.fetchLatestRecordDate() }
+    func fetchLatestRecordInfo() -> LatestMoodRecordInfo? { recordRepository.fetchLatestRecordInfo() }
     func fetchRecords(from startDate: Date, to endDate: Date) -> [MoodRecord] { recordRepository.fetchRecords(from: startDate, to: endDate) }
     func fetchRecords(for date: Date) -> [MoodRecord] { recordRepository.fetchRecords(for: date) }
     func fetchReportSnapshots(from startDate: Date, to endDate: Date) async throws -> [MoodRecordSnapshot] {
@@ -266,7 +269,9 @@ class MoodDataManager: MoodDataManaging {
 
     /// 发送数据变更通知（统一走 NotificationCenter）
     private func notifyDataChange() {
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            MoodWidgetRefreshService.refresh(using: self)
             NotificationCenter.default.post(name: .moodDataDidChange, object: nil)
         }
     }

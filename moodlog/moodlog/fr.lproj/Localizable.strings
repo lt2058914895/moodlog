@@ -414,3 +414,23 @@
 "report.export_accessibility_hint" = "Choisissez d’enregistrer, de partager ou d’imprimer ce rapport émotionnel";
 "report.pdf_disclaimer" = "Ce rapport sert uniquement à la réflexion personnelle. Il ne constitue ni un avis médical, ni un diagnostic, ni une psychothérapie.";
 "report.pdf_footer" = "%@ · Généré sur votre appareil · Pour la réflexion personnelle uniquement";
+
+// MARK: - Widget d’enregistrement rapide
+"widget.quick_checkin.title" = "Mood Cat · Noter son humeur";
+"widget.quick_checkin.description" = "Choisissez votre humeur du moment et terminez dans l’app.";
+"widget.quick_checkin.heading" = "Comment vous sentez-vous maintenant ?";
+"widget.quick_checkin.subheading" = "Touchez une humeur pour commencer";
+"widget.quick_checkin.small_title" = "Noter ce moment";
+"widget.quick_checkin.small_subtitle" = "Touchez pour commencer";
+"widget.quick_checkin.small_accessibility" = "Ouvrir Mood Cat et commencer un enregistrement";
+"widget.quick_checkin.accessibility" = "Choisir %@ et commencer un enregistrement";
+
+// MARK: - Widget de résumé des enregistrements
+"widget.record_summary.title" = "Mood Cat · Enregistrements";
+"widget.record_summary.description" = "Consultez le total de vos enregistrements et la date du dernier.";
+"widget.record_summary.total" = "Total";
+"widget.record_summary.recent" = "Dernier";
+"widget.record_summary.today" = "Aujourd’hui";
+"widget.record_summary.yesterday" = "Hier";
+"widget.record_summary.days_ago" = "Il y a %1$d jours";
+"widget.record_summary.empty" = "Aucun";

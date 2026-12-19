@@ -11,6 +11,7 @@ import UserNotifications
 @main
 struct moodlogApp: App {
     let persistenceController = PersistenceController.shared
+    @StateObject private var appRouter = AppRouter()
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
 
     init() {
@@ -19,14 +20,22 @@ struct moodlogApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let storeLoadError = persistenceController.storeLoadError {
-                PersistenceErrorView(error: storeLoadError)
-            } else if hasCompletedOnboarding {
-                MainTabView()
-                    .environment(\.managedObjectContext, persistenceController.container.viewContext)
-            } else {
-                OnboardingView()
-                    .environment(\.managedObjectContext, persistenceController.container.viewContext)
+            Group {
+                if let storeLoadError = persistenceController.storeLoadError {
+                    PersistenceErrorView(error: storeLoadError)
+                } else if hasCompletedOnboarding {
+                    MainTabView(router: appRouter)
+                        .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                } else {
+                    OnboardingView()
+                        .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                }
+            }
+            .onOpenURL { url in
+                appRouter.handle(url)
+            }
+            .onAppear {
+                MoodWidgetRefreshService.refresh()
             }
         }
     }

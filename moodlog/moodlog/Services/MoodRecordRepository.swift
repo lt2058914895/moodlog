@@ -9,6 +9,11 @@ import CoreData
 import Foundation
 import os.log
 
+struct LatestMoodRecordInfo {
+    let date: Date
+    let moodType: MoodType
+}
+
 /// 情绪记录仓储协议
 protocol MoodRecordManaging {
     func fetchAllRecords() -> [MoodRecord]
@@ -41,6 +46,8 @@ protocol MoodRecordManaging {
     func fetchRecordCount(for date: Date) -> Int
     /// 轻量查询：最近一条记录的时间（fetchLimit=1，不遍历全部记录）
     func fetchLatestRecordDate() -> Date?
+    /// 轻量查询：最近一条记录的时间与情绪类型
+    func fetchLatestRecordInfo() -> LatestMoodRecordInfo?
 }
 
 /// 情绪记录 CRUD 仓储（使用 backgroundContext 写入，避免主线程阻塞）
@@ -62,10 +69,11 @@ class MoodRecordRepository: MoodRecordManaging {
 
     /// 在后台上下文异步执行操作（不阻塞主线程）
     private func performAsync<T>(_ block: @escaping (NSManagedObjectContext) throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
-            backgroundContext.perform {
+        let context = backgroundContext
+        return try await withCheckedThrowingContinuation { continuation in
+            context.perform {
                 do {
-                    let result = try block(self.backgroundContext)
+                    let result = try block(context)
                     continuation.resume(returning: result)
                 } catch {
                     continuation.resume(throwing: error)
@@ -76,10 +84,11 @@ class MoodRecordRepository: MoodRecordManaging {
 
     /// 在主上下文异步执行操作
     private func performOnViewContextAsync<T>(_ block: @escaping (NSManagedObjectContext) throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
-            viewContext.perform {
+        let context = viewContext
+        return try await withCheckedThrowingContinuation { continuation in
+            context.perform {
                 do {
-                    let result = try block(self.viewContext)
+                    let result = try block(context)
                     continuation.resume(returning: result)
                 } catch {
                     continuation.resume(throwing: error)
@@ -138,12 +147,25 @@ class MoodRecordRepository: MoodRecordManaging {
 
     /// 最近一条记录的时间（fetchLimit=1 降序，不遍历全部记录）
     func fetchLatestRecordDate() -> Date? {
+        fetchLatestRecordInfo()?.date
+    }
+
+    /// 最近一条记录的时间与情绪类型（fetchLimit=1）
+    func fetchLatestRecordInfo() -> LatestMoodRecordInfo? {
         let request: NSFetchRequest<MoodRecord> = MoodRecord.fetchRequest()
         request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: false)]
         request.fetchLimit = 1
         request.fetchBatchSize = 1
         do {
-            return try viewContext.fetch(request).first?.createdAt
+            guard let record = try viewContext.fetch(request).first,
+                  let date = record.createdAt
+            else {
+                return nil
+            }
+            return LatestMoodRecordInfo(
+                date: date,
+                moodType: MoodType.from(rawValue: record.moodType)
+            )
         } catch {
             Self.logger.error("Fetch latest record date failed: \(error.localizedDescription)")
             return nil

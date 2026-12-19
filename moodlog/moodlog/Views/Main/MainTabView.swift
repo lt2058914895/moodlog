@@ -9,8 +9,12 @@ import SwiftUI
 
 /// 主导航TabView
 struct MainTabView: View {
-    @State private var selectedTab: Tab = .checkin
+    @ObservedObject private var router: AppRouter
     @StateObject private var dataManager = MoodDataManager.shared
+
+    init(router: AppRouter = AppRouter()) {
+        _router = ObservedObject(wrappedValue: router)
+    }
 
     enum Tab: Int, CaseIterable {
         case checkin = 0
@@ -47,15 +51,15 @@ struct MainTabView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: $router.selectedTab) {
             // 心情
             NavigationStack {
-                MoodCheckinView()
+                MoodCheckinView(router: router)
                     .navigationBarTitleDisplayMode(.inline)
                     .navigationBarHidden(true)
             }
             .tabItem {
-                Image(systemName: selectedTab == .checkin ? Tab.checkin.selectedIcon : Tab.checkin.icon)
+                Image(systemName: router.selectedTab == .checkin ? Tab.checkin.selectedIcon : Tab.checkin.icon)
                 Text(Tab.checkin.title)
             }
             .tag(Tab.checkin)
@@ -63,13 +67,13 @@ struct MainTabView: View {
             // 记录
             NavigationStack {
                 MoodRecordsView(onNavigateToCheckin: {
-                    selectedTab = .checkin
+                    router.selectedTab = .checkin
                 })
                     .navigationBarTitleDisplayMode(.inline)
                     .navigationBarHidden(true)
             }
             .tabItem {
-                Image(systemName: selectedTab == .records ? Tab.records.selectedIcon : Tab.records.icon)
+                Image(systemName: router.selectedTab == .records ? Tab.records.selectedIcon : Tab.records.icon)
                 Text(Tab.records.title)
             }
             .tag(Tab.records)
@@ -77,7 +81,7 @@ struct MainTabView: View {
             // 回顾
             MoodInsightView()
                 .tabItem {
-                    Image(systemName: selectedTab == .insight ? Tab.insight.selectedIcon : Tab.insight.icon)
+                    Image(systemName: router.selectedTab == .insight ? Tab.insight.selectedIcon : Tab.insight.icon)
                     Text(Tab.insight.title)
                 }
                 .tag(Tab.insight)
@@ -85,7 +89,7 @@ struct MainTabView: View {
             // 我的
             ProfileView()
                 .tabItem {
-                    Image(systemName: selectedTab == .profile ? Tab.profile.selectedIcon : Tab.profile.icon)
+                    Image(systemName: router.selectedTab == .profile ? Tab.profile.selectedIcon : Tab.profile.icon)
                     Text(Tab.profile.title)
                 }
                 .tag(Tab.profile)
